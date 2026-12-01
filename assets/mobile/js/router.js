@@ -200,6 +200,18 @@ window.WnRouter = (function () {
         // Login is the one screen that is NOT a view: it must work with no session and
         // no network, so it is bundled rather than fetched (see js/login.js).
         if (page === 'login') {
+            // An app may show its own first-launch screens ONCE, before sign-in (pwt spec 4.1: splash + three
+            // screens). Opt-in: the app defines window.WnIntro {wanted(), markup(), bind(done)}; done('register')
+            // opens the sign-up panel, done() the sign-in. Apps without it are untouched.
+            if (window.WnIntro && typeof WnIntro.wanted === 'function' && WnIntro.wanted()) {
+                render(page, WnIntro.markup());
+                WnIntro.bind(function (then) {
+                    render(page, WnLogin.markup());
+                    WnLogin.bind();
+                    if (then === 'register') { var r = document.getElementById('wnRegister'); if (r) r.click(); }
+                });
+                return;
+            }
             render(page, WnLogin.markup());
             WnLogin.bind();
             return;
