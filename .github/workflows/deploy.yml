@@ -81,6 +81,13 @@ jobs:
         run: php scripts/runtime-secrets-probe.php
         working-directory: admin
 
+      # Pure-PHP X-Wing (ML-KEM-768 + X25519) and p3sig seal v2 open (include/common/xwingFunctions.php),
+      # the post-quantum key-server reply: p3sig's frozen Go vectors + libsodium.js seals, corruptions
+      # refused, and wn_p3sig_ks_unlock against a mock PQ key server and a pre-PQ one (400 → X25519).
+      - name: Check X-Wing / seal v2
+        run: php scripts/xwing-probe.php
+        working-directory: admin
+
       # $app_secret / $hiddenhash key rings (include/common/keyRingFunctions.php): pre-ring
       # password hashes and JWTs still verify, v2 hashes fix bcrypt's 72-byte truncation,
       # rotation keeps everything valid until a key is retired. DB-free.

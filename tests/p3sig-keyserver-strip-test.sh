@@ -6,7 +6,7 @@ set -u
 CORE=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d); OUT=$(mktemp -d)
 A="$W/admin"; mkdir -p "$A/include/common" "$A/scripts" "$A/config" "$W/kid/config"
-cp "$CORE/include/common/runtimeSecretFunctions.php" "$CORE/include/common/keyRingFunctions.php" "$A/include/common/"
+cp "$CORE/include/common/runtimeSecretFunctions.php" "$CORE/include/common/xwingFunctions.php" "$CORE/include/common/keyRingFunctions.php" "$A/include/common/"
 cp "$CORE/scripts/p3sig-keyserver-seal.php" "$CORE/scripts/p3sig-keyserver-strip.php" "$A/scripts/"
 cat > "$A/config/config.php" <<PHP
 <?php

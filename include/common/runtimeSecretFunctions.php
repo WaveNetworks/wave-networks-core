@@ -43,6 +43,9 @@
  *   define('WN_P3SIG_CONFIG', '/home/…/p3sig/p3sig.php');
  */
 
+// The key-server reply is seal v2 (X-Wing); standalone so bootstrap step 2d can load it.
+require_once __DIR__ . '/xwingFunctions.php';
+
 /** global variable => secret name (same names as the Docker env fallback in bootstrap.php). */
 const WN_RUNTIME_SECRET_GLOBALS = [
     'smtp_host'            => 'SMTP_HOST',
@@ -379,19 +382,11 @@ function wn_p3sig_shm_write($shm_key, array $state) {
     return true;
 }
 
-/**
- * Ask one key server for cache.enc's bundle key and decrypt the bundle.
- * Returns name => value, or throws. The request is signed with the app key; the
- * reply is sealed to a one-time key, so only this worker can open it.
- */
-function wn_p3sig_ks_unlock($cfg, array $ks, array $bundle, $sk, $why = 'cold') {
-    $wrap = $bundle['wraps'][$ks['id']] ?? null;
-    if (!is_string($wrap)) { throw new RuntimeException('cache.enc has no wrap for key server ' . $ks['id']); }
-    $kp    = sodium_crypto_box_keypair();
-    $reply = base64_encode(sodium_crypto_box_publickey($kp));
-    $ts    = time();
-    $msg   = 'p3sig-ks-v1|' . $cfg['app_id'] . '|' . $ts . '|' . hash('sha256', (string) base64_decode($wrap)) . '|' . $reply;
-    $ch = curl_init($ks['url']);
+/** One signed /v1/unwrap request; returns [HTTP code, body]. $reply = base64 one-time reply key. */
+function wn_p3sig_ks_request($cfg, array $ks, $wrap, $reply, $sk, $why) {
+    $ts  = time();
+    $msg = 'p3sig-ks-v1|' . $cfg['app_id'] . '|' . $ts . '|' . hash('sha256', (string) base64_decode($wrap)) . '|' . $reply;
+    $ch  = curl_init($ks['url']);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => json_encode(['app' => (string) $cfg['app_id'], 'ts' => $ts, 'wrap' => $wrap, 'reply' => $reply,
@@ -407,13 +402,36 @@ function wn_p3sig_ks_unlock($cfg, array $ks, array $bundle, $sk, $why = 'cold') 
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    if ($body === false || $code !== 200) {
+    return [$body === false ? 0 : $code, $body];
+}
+
+/**
+ * Ask one key server for cache.enc's bundle key and decrypt the bundle.
+ * Returns name => value, or throws. The request is signed with the app key; the
+ * reply is sealed to a one-time key, so only this worker can open it.
+ */
+function wn_p3sig_ks_unlock($cfg, array $ks, array $bundle, $sk, $why = 'cold') {
+    $wrap = $bundle['wraps'][$ks['id']] ?? null;
+    if (!is_string($wrap)) { throw new RuntimeException('cache.enc has no wrap for key server ' . $ks['id']); }
+    // Post-quantum reply (p3sig docs/post-quantum.md §4.1, task #2925): a one-time X-Wing key, so
+    // the bundle key comes back as seal v2 kem 0x01 (xwingFunctions.php). A key server still on a
+    // pre-PQ binary answers 400 to a 1216-byte reply key; only then ask again with X25519
+    // (crypto_box_seal). That fallback goes when p3sig drops the classical readers (§6).
+    [$seed, $xpk] = wn_xwing_keypair();
+    [$code, $body] = wn_p3sig_ks_request($cfg, $ks, $wrap, base64_encode($xpk), $sk, $why);
+    if ($code === 200) {
+        $sealed = base64_decode((string) (json_decode((string) $body, true)['sealed'] ?? ''), true);
+        $key = $sealed === false ? false : wn_seal_v2_open($sealed, $seed);
+    } elseif ($code === 400) {
+        $kp = sodium_crypto_box_keypair();
+        [$code, $body] = wn_p3sig_ks_request($cfg, $ks, $wrap, base64_encode(sodium_crypto_box_publickey($kp)), $sk, $why);
+        $sealed = $code === 200 ? base64_decode((string) (json_decode((string) $body, true)['sealed'] ?? ''), true) : false;
+        $key = $sealed === false ? false : sodium_crypto_box_seal_open($sealed, $kp);
         sodium_memzero($kp);
-        throw new RuntimeException("key server {$ks['id']} refused or unreachable (HTTP $code)");
+        if ($code === 200) { error_log("p3sig: key server {$ks['id']} has no post-quantum reply yet (classical X25519 reply used); upgrade its p3sig binary"); }
     }
-    $sealed = base64_decode((string) (json_decode($body, true)['sealed'] ?? ''), true);
-    $key = $sealed === false ? false : sodium_crypto_box_seal_open($sealed, $kp);
-    sodium_memzero($kp);
+    sodium_memzero($seed);
+    if ($code !== 200) { throw new RuntimeException("key server {$ks['id']} refused or unreachable (HTTP $code)"); }
     if ($key === false) { throw new RuntimeException("key server {$ks['id']}: reply did not open"); }
     $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
         (string) base64_decode($bundle['ct'] ?? ''), 'p3sig-bundle-v1', (string) base64_decode($bundle['nonce'] ?? ''), $key);
