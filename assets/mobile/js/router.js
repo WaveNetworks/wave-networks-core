@@ -262,6 +262,13 @@ window.WnRouter = (function () {
                 return;
             }
 
+            // The reader moved on while this was in flight: keep the fresh markup for next time,
+            // but never draw it. Drawing it re-activated the screen they had left, sidebar and all
+            // (pwt task #2936: a slow #/gallery landing after #/journal left "Gallery" highlighted).
+            if (parse().page !== page) {
+                if (WnStore.canRender(page, json.js_hash)) WnStore.put(page, params, json.markup, { view_hash: json.view_hash, js_hash: json.js_hash });
+                return;
+            }
             land(page, params, json, cached);
         });
 
