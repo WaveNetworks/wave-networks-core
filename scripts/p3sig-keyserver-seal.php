@@ -8,6 +8,7 @@
  *       [--replace]   (overwrite an existing cache.enc; refused when config.php has no DB password)
  *   php admin/scripts/p3sig-keyserver-seal.php --rewrap --pub <b64 keyserver.pub> [--pub …]
  *       [--out <cache.enc>]   (default: config/p3sig.php cache_file)
+ *       [--config <p3sig.php>] (default: the WN_P3SIG_CONFIG define in admin's or an app's config.php)
  *       Re-wraps an EXISTING bundle's key to the given key servers (e.g. a key server that went
  *       post-quantum: its 1249-byte keyserver.pub → scheme 0x03, same wrap id). The bundle key is
  *       fetched from the key servers in config/p3sig.php (signed request, one-time X-Wing reply);
@@ -32,7 +33,7 @@ require_once __DIR__ . '/../include/common/xwingFunctions.php';
 
 function seal_fail($msg) { fwrite(STDERR, "error: $msg\n"); exit(1); }
 
-$pubs = []; $children = []; $out = null; $dry = false; $replace = false; $rewrap = false;
+$pubs = []; $children = []; $out = null; $dry = false; $replace = false; $rewrap = false; $cfgPath = null;
 for ($i = 1; $i < $argc; $i++) {
     switch ($argv[$i]) {
         case '--pub':     $pubs[] = $argv[++$i] ?? ''; break;
@@ -42,6 +43,7 @@ for ($i = 1; $i < $argc; $i++) {
         case '--names':   break;
         case '--replace': $replace = true; break;
         case '--rewrap':  $rewrap = true; break;
+        case '--config':  $cfgPath = $argv[++$i] ?? ''; break;
         default: seal_fail("unknown argument {$argv[$i]}");
     }
 }
@@ -60,6 +62,19 @@ function seal_read_config($file) {
     })();
 }
 
+/** The WN_P3SIG_CONFIG path defined (as a string literal) in admin's or one app's config.php; null if none or ambiguous. */
+function seal_find_p3sig_config() {
+    $files = array_merge([__DIR__ . '/../config/config.php'], glob(__DIR__ . '/../../*/config/config.php') ?: []);
+    $found = [];
+    foreach (array_unique($files) as $f) {
+        $src = is_file($f) ? (string) @file_get_contents($f) : '';
+        if (preg_match('/define\(\s*[\'"]WN_P3SIG_CONFIG[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)/', $src, $m) && is_file($m[1])) {
+            $found[$m[1]] = true;
+        }
+    }
+    return count($found) === 1 ? array_key_first($found) : null;
+}
+
 function seal_name_suffix($k) { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '_', (string) $k)); }
 
 $vals = [];
@@ -69,7 +84,13 @@ $add = function ($name, $v) use (&$vals) {
 };
 
 if ($rewrap) {
-    if (!defined('WN_P3SIG_CONFIG')) { define('WN_P3SIG_CONFIG', __DIR__ . '/../config/p3sig.php'); }
+    // The live app points at its p3sig config with define('WN_P3SIG_CONFIG', …) in a
+    // config.php (outside the deployed tree, task #2925 run 27). Read that literal without
+    // including config.php; --config overrides; config/p3sig.php is the last resort.
+    if (!defined('WN_P3SIG_CONFIG')) {
+        if ($cfgPath === null) { $cfgPath = seal_find_p3sig_config(); }
+        define('WN_P3SIG_CONFIG', $cfgPath ?: __DIR__ . '/../config/p3sig.php');
+    }
     $cfg = wn_p3sig_config();
     if (!$cfg || !$cfg['keyserver_mode']) { seal_fail('--rewrap needs config/p3sig.php in key-server mode (app_id, key_file, keyservers)'); }
     $file = $out ?: $cfg['cache_file'];
