@@ -3,7 +3,7 @@
  * scripts/p3sig-keyserver-seal.php — move this deployment's secrets into a key-server
  * bundle, ON the host, so the values never leave it (p3sig doc §4.4, migration step 1).
  *
- *   php admin/scripts/p3sig-keyserver-seal.php --pub <b64 P-256 point> [--pub …]
+ *   php admin/scripts/p3sig-keyserver-seal.php --pub <b64 keyserver.pub> [--pub …]
  *       --out ~/p3sig-ks/cache.enc [--child public_html/<app>/config/config.php …] [--dry-run]
  *       [--replace]   (overwrite an existing cache.enc; refused when config.php has no DB password)
  *
@@ -11,12 +11,15 @@
  * collects every non-empty service key (WN_RUNTIME_SECRET_GLOBALS), the roots
  * (WN_ROOT_SECRET_GLOBALS, the key rings, seed-shard passwords) and the child roots, and
  * writes cache.enc: values under a random bundle key (XChaCha20-Poly1305), the bundle key
- * wrapped to each key server (p3sig-keyserver wrap.go scheme 1: P-256 ECDH → HKDF-SHA256 →
- * AES-256-GCM). Prints names only, never values. Leaves config.php untouched: removing
+ * wrapped to each key server: a post-quantum key server's keyserver.pub (1249 bytes, ML-KEM-768
+ * ek ‖ P-256 point, what `p3sig keyserver init` prints) gets device wrap v2 scheme 0x03
+ * hybrid-chip-mlkem; a classical 65-byte point gets wrap.go scheme 1 (P-256 ECDH → HKDF-SHA256 →
+ * AES-256-GCM). The wrap id is sha256 of the P-256 point either way. Prints names only, never values. Leaves config.php untouched: removing
  * the values from it is a separate, later step, after the app runs from the bundle.
  */
 if (php_sapi_name() !== 'cli') { http_response_code(403); exit; }
 require_once __DIR__ . '/../include/common/runtimeSecretFunctions.php';
+require_once __DIR__ . '/../include/common/xwingFunctions.php';
 
 function seal_fail($msg) { fwrite(STDERR, "error: $msg\n"); exit(1); }
 
@@ -108,12 +111,22 @@ function seal_wrap_ecdh($secret, $point) {
 }
 
 $bundleKey = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES);
-$wraps = [];
+$wraps = []; $schemes = [];
 foreach ($pubs as $b64) {
-    $point = base64_decode(trim($b64), true);
-    if ($point === false) { seal_fail('a --pub is not base64'); }
+    $raw = base64_decode(trim($b64), true);
+    if ($raw === false) { seal_fail('a --pub is not base64'); }
+    $point = strlen($raw) === 1249 ? substr($raw, 1184) : $raw;
     $id = substr(rtrim(strtr(base64_encode(hash('sha256', $point, true)), '+/', '-_'), '='), 0, 16);
-    $wraps[$id] = base64_encode(seal_wrap_ecdh($bundleKey, $point));
+    if (strlen($raw) === 1249) {
+        if (!wn_mlkem768_ek_ok(substr($raw, 0, 1184))) { seal_fail('a --pub has an invalid ML-KEM-768 key'); }
+        try { $w = wn_p3sig_device_wrap_v2($bundleKey, $point, substr($raw, 0, 1184)); }
+        catch (Throwable $e) { seal_fail('a --pub: ' . $e->getMessage()); }
+        $wraps[$id] = base64_encode($w);
+        $schemes[$id] = 'post-quantum (0x03)';
+    } else {
+        $wraps[$id] = base64_encode(seal_wrap_ecdh($bundleKey, $point));
+        $schemes[$id] = 'classical (scheme 1)';
+    }
 }
 $nonce = random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
 $ct = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(json_encode($vals), 'p3sig-bundle-v1', $nonce, $bundleKey);
@@ -126,4 +139,4 @@ if (@file_put_contents($tmp, $json) === false || !@chmod($tmp, 0600) || !@rename
     @unlink($tmp);
     seal_fail("could not write $out");
 }
-echo "wrote $out for key server(s): " . implode(', ', array_keys($wraps)) . "\n";
+echo "wrote $out for key server(s): " . implode(', ', array_map(fn($id) => "$id " . $schemes[$id], array_keys($wraps))) . "\n";

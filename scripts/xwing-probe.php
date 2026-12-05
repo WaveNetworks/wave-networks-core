@@ -5,7 +5,9 @@
  * public key from seed, decapsulated shared secret, seal v2 opens to the plaintext; a seal to
  * another key, a flipped byte anywhere (ML-KEM ct, X25519 ct, nonce, body, header) and a
  * truncated seal are refused. Also a fresh wn_xwing_keypair() round trip via libsodium-free
- * X25519 only (the encapsulation side is in the fixture).
+ * X25519 only (the encapsulation side is in the fixture). Device wrap v2 (scheme 0x03): PHP
+ * ML-KEM-768 encaps + wrap = the frozen Go vector byte for byte, random wraps open, tampering /
+ * another ML-KEM key refused, and p3sig-keyserver-seal.php end to end (hybrid --pub → 0x03).
  *
  * Usage: php scripts/xwing-probe.php [--root=/path/to/admin]   Exit 0 clean, 1 on a problem.
  */
@@ -97,6 +99,70 @@ foreach (['pq' => '1216', 'old' => "1216\n32"] as $mode => $want) {
 }
 proc_terminate($srv); proc_close($srv);
 array_map('unlink', glob("$dir/*")); @rmdir($dir);
+
+
+// ---- device wrap v2 (scheme 0x03) + the key-server seal script ----
+function xw_probe_p256_priv(string $scalar, string $pub) {
+    $der = "\x30\x77\x02\x01\x01\x04\x20" . $scalar . "\xa0\x0a\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07\xa1\x44\x03\x42\x00" . $pub;
+    return openssl_pkey_get_private("-----BEGIN EC PRIVATE KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END EC PRIVATE KEY-----\n");
+}
+function xw_probe_unwrap_v2(string $w, $chip, string $dk) {
+    if (strlen($w) < 1167 + 16 || substr($w, 0, 2) !== "\x02\x03") { return false; }
+    $ctE = substr($w, 2, 65); $ctM = substr($w, 67, 1088); $nonce = substr($w, 1155, 12);
+    $spki = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $ctE;
+    $peer = openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n");
+    if ($peer === false) { return false; }
+    $ssE = openssl_pkey_derive($peer, $chip, 32);
+    $key = sodium_crypto_generichash('p3sig/device-wrap/v2' . $ssE . wn_mlkem768_decaps($dk, $ctM) . $ctE . $ctM, '', 32);
+    return openssl_decrypt(substr($w, 1167, -16), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, substr($w, -16), substr($w, 0, 1167));
+}
+foreach ($fx['device_wrap_v2'] ?? [] as $i => $v) {
+    $dz = hex2bin($v['mlkem_dz']); [$ek, $dk] = wn_mlkem768_keygen(substr($dz, 0, 32), substr($dz, 32));
+    $ok("wrap#$i ML-KEM ek = Go", $ek === hex2bin($v['mlkem_ek']));
+    $chipPub = hex2bin($v['chip_pub']);
+    $eph = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    // the eph public point is not in the vector: recover it from the wrap header
+    $ephKey = xw_probe_p256_priv(hex2bin($v['eph_p256_scalar']), substr(hex2bin($v['wrap']), 2, 65));
+    $w = wn_p3sig_device_wrap_v2(hex2bin($v['secret']), $chipPub, $ek, $ephKey, hex2bin($v['m']), hex2bin($v['nonce']));
+    $ok("wrap#$i PHP wrap = frozen Go wrap byte for byte", $w === hex2bin($v['wrap']));
+    $ok("wrap#$i ML-KEM encaps = Go ct", wn_mlkem768_encaps($ek, hex2bin($v['m']))[1] === substr(hex2bin($v['wrap']), 67, 1088));
+    $chip = xw_probe_p256_priv(hex2bin($v['chip_p256_scalar']), $chipPub);
+    $ok("wrap#$i frozen wrap opens", xw_probe_unwrap_v2(hex2bin($v['wrap']), $chip, $dk) === hex2bin($v['secret']));
+    $r = wn_p3sig_device_wrap_v2('random-secret-32-bytes-long-ok!!', $chipPub, $ek);
+    $ok("wrap#$i random wrap opens", xw_probe_unwrap_v2($r, $chip, $dk) === 'random-secret-32-bytes-long-ok!!');
+    foreach (['eph' => 10, 'mlkem ct' => 600, 'nonce' => 1160, 'body' => strlen($r) - 1] as $what => $pos) {
+        $bad = $r; $bad[$pos] = chr(ord($bad[$pos]) ^ 0x01);
+        $ok("wrap#$i flipped $what refused", xw_probe_unwrap_v2($bad, $chip, $dk) !== 'random-secret-32-bytes-long-ok!!');
+    }
+    [$ek2, $dk2] = wn_mlkem768_keygen(random_bytes(32), random_bytes(32));
+    $ok("wrap#$i other ML-KEM key refused", xw_probe_unwrap_v2($r, $chip, $dk2) === false);
+    $badEk = $ek; $badEk[0] = "\xff"; $badEk[1] = "\xff";
+    $ok("wrap#$i unreduced ek refused", !wn_mlkem768_ek_ok($badEk));
+
+    // the seal script end to end: a hybrid --pub (ek ‖ point) gets 0x03, a bare point scheme 1
+    $tmp = sys_get_temp_dir() . '/xwseal' . getmypid();
+    @mkdir("$tmp/admin/scripts", 0700, true); @mkdir("$tmp/admin/config", 0700, true); $outd = $tmp . 'o'; @mkdir($outd, 0700, true); @mkdir("$tmp/admin/include", 0700, true);
+    symlink("$root/include/common", "$tmp/admin/include/common");
+    copy("$root/scripts/p3sig-keyserver-seal.php", "$tmp/admin/scripts/seal.php");
+    file_put_contents("$tmp/admin/config/config.php", '<?php $dbPassword = "xw-probe-db";' . "\n");
+    $classic = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $cd = openssl_pkey_get_details($classic)['ec'];
+    $cPub = "\x04" . str_pad($cd['x'], 32, "\0", STR_PAD_LEFT) . str_pad($cd['y'], 32, "\0", STR_PAD_LEFT);
+    $res = proc_open([PHP_BINARY, "$tmp/admin/scripts/seal.php", '--pub', base64_encode($ek . $chipPub), '--pub', base64_encode($cPub), '--out', "$outd/cache.enc"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
+    $so = stream_get_contents($pp[1]) . stream_get_contents($pp[2]); $rc = proc_close($res);
+    $ok("seal script exit 0 ($so)", $rc === 0);
+    $b = json_decode((string) @file_get_contents("$outd/cache.enc"), true) ?: [];
+    $idOf = fn($p) => substr(rtrim(strtr(base64_encode(hash('sha256', $p, true)), '+/', '-_'), '='), 0, 16);
+    $w3 = base64_decode($b['wraps'][$idOf($chipPub)] ?? '');
+    $ok('seal script: hybrid --pub wrapped 0x03 under sha256(point)', substr($w3, 0, 2) === "\x02\x03");
+    $ok('seal script: bare point wrapped scheme 1', substr(base64_decode($b['wraps'][$idOf($cPub)] ?? ''), 0, 2) === "\x01\x01");
+    $bk = xw_probe_unwrap_v2($w3, $chip, $dk);
+    $plain = $bk ? sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(base64_decode($b['ct']), 'p3sig-bundle-v1', base64_decode($b['nonce']), $bk) : false;
+    $ok('seal script: 0x03 wrap opens the bundle', is_string($plain) && strpos($plain, 'xw-probe-db') !== false);
+    $ok('seal script: output says post-quantum', strpos($so, 'post-quantum (0x03)') !== false);
+    unlink("$tmp/admin/include/common");
+    exec('rm -rf ' . escapeshellarg($tmp) . ' ' . escapeshellarg($outd));
+}
 
 [$s, $pk] = wn_xwing_keypair();
 $ok('fresh keypair sizes', strlen($s) === 32 && strlen($pk) === WN_XWING_PK_BYTES && wn_xwing_public_key($s) === $pk);

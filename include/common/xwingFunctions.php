@@ -364,3 +364,55 @@ function wn_seal_v2_open(string $sealed, string $seed) {
     sodium_memzero($ss);
     return $out;
 }
+
+/* ---------- ML-KEM-768 encapsulation + p3sig device wrap v2 (scheme 0x03) ---------- */
+
+/** FIPS 203 encapsulation-key check: 1184 bytes and every coefficient already reduced mod q. */
+function wn_mlkem768_ek_ok(string $ek): bool {
+    if (strlen($ek) !== 1184) { return false; }
+    for ($i = 0; $i < 3; $i++) {
+        $s = substr($ek, 384 * $i, 384);
+        if (wn_xw_encode(wn_xw_decode($s, 12), 12) !== $s) { return false; }
+    }
+    return true;
+}
+
+/**
+ * ML-KEM-768 Encaps(ek) → [K, c] (FIPS 203 Encaps_internal with m = 32 random bytes, or the
+ * given $m for test vectors).
+ */
+function wn_mlkem768_encaps(string $ek, ?string $m = null): array {
+    if (!wn_mlkem768_ek_ok($ek)) { throw new InvalidArgumentException('ML-KEM-768: bad encapsulation key'); }
+    $m = $m ?? random_bytes(32);
+    if (strlen($m) !== 32) { throw new InvalidArgumentException('ML-KEM-768: m must be 32 bytes'); }
+    $g = hash('sha3-512', $m . hash('sha3-256', $ek, true), true);
+    return [substr($g, 0, 32), wn_xw_pke_encrypt($ek, $m, substr($g, 32, 32))];
+}
+
+/**
+ * p3sig device wrap v2, scheme 0x03 hybrid-chip-mlkem (p3sig docs/pq-vectors/README.md):
+ *   0x02 ‖ 0x03 ‖ eph SEC1(65) ‖ ML-KEM-768 ct(1088) ‖ nonce(12) ‖ AES-256-GCM ct‖tag, AAD = the
+ *   first 1167 bytes, key = BLAKE2b-256("p3sig/device-wrap/v2" ‖ ss_ecdh ‖ ss_mlkem ‖ eph ‖ ct).
+ * $point = the chip's 65-byte uncompressed P-256 point, $ek = its ML-KEM-768 key. $eph / $m / $nonce
+ * are for test vectors only (an OpenSSL P-256 private key, 32 bytes, 12 bytes).
+ */
+function wn_p3sig_device_wrap_v2(string $secret, string $point, string $ek, $eph = null, ?string $m = null, ?string $nonce = null): string {
+    if (strlen($point) !== 65 || $point[0] !== "\x04") { throw new InvalidArgumentException('not a 65-byte uncompressed P-256 point'); }
+    $spki = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . $point;
+    $peer = openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n");
+    if ($peer === false) { throw new InvalidArgumentException('point is not on P-256'); }
+    [$ssM, $ctM] = wn_mlkem768_encaps($ek, $m);
+    $eph = $eph ?? openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $d   = openssl_pkey_get_details($eph)['ec'];
+    $ctE = "\x04" . str_pad($d['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['y'], 32, "\0", STR_PAD_LEFT);
+    $ssE = openssl_pkey_derive($peer, $eph, 32);
+    if ($ssE === false || strlen($ssE) !== 32) { throw new RuntimeException('ECDH failed'); }
+    $key   = sodium_crypto_generichash('p3sig/device-wrap/v2' . $ssE . $ssM . $ctE . $ctM, '', 32);
+    $nonce = $nonce ?? random_bytes(12);
+    $aad   = "\x02\x03" . $ctE . $ctM . $nonce;
+    $tag   = '';
+    $ct    = openssl_encrypt($secret, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, $aad, 16);
+    sodium_memzero($ssE); sodium_memzero($ssM); sodium_memzero($key);
+    if ($ct === false) { throw new RuntimeException('AES-256-GCM failed'); }
+    return $aad . $ct . $tag;
+}
