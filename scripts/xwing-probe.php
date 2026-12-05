@@ -97,6 +97,45 @@ foreach (['pq' => '1216', 'old' => "1216\n32"] as $mode => $want) {
     $ok("unlock via $mode key server", ($vals['STRIPE_SECRET_KEY'] ?? null) === 'sk_test_xw');
     $ok("$mode reply keys sent ($want)", trim((string) @file_get_contents("$dir/log")) === $want);
 }
+// seal script --rewrap: an existing bundle (classical wrap, config.php already stripped) gets a 0x03
+// wrap for the key server's hybrid keyserver.pub; the bundle key comes from the (mock) key server, the
+// ct/nonce stay byte for byte, a backup copy is kept, and a key server answering a WRONG key is refused.
+$rw = "$dir/rw"; @mkdir("$rw/admin/scripts", 0700, true); @mkdir("$rw/admin/config", 0700, true); @mkdir("$rw/admin/include", 0700, true); @mkdir("$dir/rwout", 0700);
+symlink("$root/include/common", "$rw/admin/include/common");
+copy("$root/scripts/p3sig-keyserver-seal.php", "$rw/admin/scripts/seal.php");
+file_put_contents("$rw/admin/config/config.php", "<?php\n");   // stripped: no DB password
+[$rwEk, $rwDk] = wn_mlkem768_keygen(random_bytes(32), random_bytes(32));
+$rwChip = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$rd = openssl_pkey_get_details($rwChip)['ec'];
+$rwPoint = "\x04" . str_pad($rd['x'], 32, "\0", STR_PAD_LEFT) . str_pad($rd['y'], 32, "\0", STR_PAD_LEFT);
+$rwId = substr(rtrim(strtr(base64_encode(hash('sha256', $rwPoint, true)), '+/', '-_'), '='), 0, 16);
+$rwBundle = ['v' => 1, 'wraps' => [$rwId => base64_encode("\x01\x01old-classical-wrap"), 'other' => 'kept-wrap'], 'nonce' => $bundle['nonce'], 'ct' => $bundle['ct']];
+file_put_contents("$dir/rwout/cache.enc", json_encode($rwBundle));
+file_put_contents("$dir/rwout/app.key", base64_encode(sodium_crypto_sign_secretkey($appKp)));
+$rwRun = function ($mode) use ($rw, $dir, $port, $rwId, $rwEk, $rwPoint) {
+    file_put_contents("$rw/admin/config/p3sig.php", '<?php return ' . var_export(['app_id' => 'probe', 'key_file' => "$dir/rwout/app.key",
+        'cache_file' => "$dir/rwout/cache.enc", 'keyservers' => [['id' => $rwId, 'url' => "http://127.0.0.1:$port/$mode/v1/unwrap"]]], true) . ';');
+    $res = proc_open([PHP_BINARY, "$rw/admin/scripts/seal.php", '--rewrap', '--pub', base64_encode($rwEk . $rwPoint)], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
+    $so = stream_get_contents($pp[1]) . stream_get_contents($pp[2]);
+    return [proc_close($res), $so];
+};
+[$rc, $so] = $rwRun('pq');
+$after = json_decode((string) @file_get_contents("$dir/rwout/cache.enc"), true) ?: [];
+$w3 = base64_decode($after['wraps'][$rwId] ?? '');
+$bk = xw_probe_unwrap_v2($w3, $rwChip, $rwDk);
+$ok("rewrap exit 0 ($so)", $rc === 0 && strpos($so, 'post-quantum (0x03)') !== false);
+$ok('rewrap: wrap is 0x03 and opens to the same bundle key', $bk === $bundleKey);
+$ok('rewrap: ct + nonce byte for byte, other wrap kept', ($after['ct'] ?? '') === $bundle['ct'] && ($after['nonce'] ?? '') === $bundle['nonce'] && ($after['wraps']['other'] ?? '') === 'kept-wrap');
+$ok('rewrap: values never printed', strpos($so, 'sk_test_xw') === false);
+$ok('rewrap: backup copy kept', count(glob("$dir/rwout/cache.enc.pre-rewrap-*")) === 1);
+$mtime = md5_file("$dir/rwout/cache.enc");
+file_put_contents("$dir/rwout/cache.enc", json_encode(['v' => 1, 'wraps' => [$rwId => 'x'], 'nonce' => $bundle['nonce'], 'ct' => base64_encode(random_bytes(60))]));
+$before = md5_file("$dir/rwout/cache.enc");
+[$rc] = $rwRun('pq');
+$ok('rewrap: a key that does not open the bundle is refused, file untouched', $rc !== 0 && md5_file("$dir/rwout/cache.enc") === $before);
+unlink("$rw/admin/include/common");
+exec('rm -rf ' . escapeshellarg($rw) . ' ' . escapeshellarg("$dir/rwout"));
+
 proc_terminate($srv); proc_close($srv);
 array_map('unlink', glob("$dir/*")); @rmdir($dir);
 

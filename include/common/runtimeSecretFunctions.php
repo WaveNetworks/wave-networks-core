@@ -411,6 +411,20 @@ function wn_p3sig_ks_request($cfg, array $ks, $wrap, $reply, $sk, $why) {
  * reply is sealed to a one-time key, so only this worker can open it.
  */
 function wn_p3sig_ks_unlock($cfg, array $ks, array $bundle, $sk, $why = 'cold') {
+    $key = wn_p3sig_ks_bundle_key($cfg, $ks, $bundle, $sk, $why);
+    $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
+        (string) base64_decode($bundle['ct'] ?? ''), 'p3sig-bundle-v1', (string) base64_decode($bundle['nonce'] ?? ''), $key);
+    sodium_memzero($key);
+    $vals = $plain === false ? null : json_decode($plain, true);
+    if (!is_array($vals)) { throw new RuntimeException('cache.enc did not decrypt with the key server\'s key'); }
+    return array_map('strval', $vals);
+}
+
+/**
+ * The 32-byte bundle key of cache.enc, unwrapped by one key server (no values decrypted).
+ * Used by wn_p3sig_ks_unlock and by scripts/p3sig-keyserver-seal.php --rewrap.
+ */
+function wn_p3sig_ks_bundle_key($cfg, array $ks, array $bundle, $sk, $why = 'cold') {
     $wrap = $bundle['wraps'][$ks['id']] ?? null;
     if (!is_string($wrap)) { throw new RuntimeException('cache.enc has no wrap for key server ' . $ks['id']); }
     // Post-quantum reply (p3sig docs/post-quantum.md §4.1, task #2925): a one-time X-Wing key, so
@@ -432,13 +446,8 @@ function wn_p3sig_ks_unlock($cfg, array $ks, array $bundle, $sk, $why = 'cold') 
     }
     sodium_memzero($seed);
     if ($code !== 200) { throw new RuntimeException("key server {$ks['id']} refused or unreachable (HTTP $code)"); }
-    if ($key === false) { throw new RuntimeException("key server {$ks['id']}: reply did not open"); }
-    $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(
-        (string) base64_decode($bundle['ct'] ?? ''), 'p3sig-bundle-v1', (string) base64_decode($bundle['nonce'] ?? ''), $key);
-    sodium_memzero($key);
-    $vals = $plain === false ? null : json_decode($plain, true);
-    if (!is_array($vals)) { throw new RuntimeException('cache.enc did not decrypt with the key server\'s key'); }
-    return array_map('strval', $vals);
+    if ($key === false || strlen($key) !== SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES) { throw new RuntimeException("key server {$ks['id']}: reply did not open"); }
+    return $key;
 }
 
 /**
