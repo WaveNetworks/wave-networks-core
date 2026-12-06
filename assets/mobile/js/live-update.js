@@ -96,7 +96,13 @@
                     // sync — the plugin's own on start/resume, or a second boot of this file —
                     // got there first and is staging the same bundle. Nothing failed, so it is
                     // not an error report; that sync's result applies on the next launch.
-                    if (/already in progress/i.test(String((err && err.message) || err))) { return; }
+                    var msg = String((err && err.message) || err);
+                    if (/already in progress/i.test(msg)) { return; }
+                    // "Request timed out" (pwt error 1126, nokemo task #2945) and its siblings are
+                    // the phone's network, not the release: a weak signal or no connection when the
+                    // first screen rendered. The running bundle is fine and the plugin syncs again
+                    // on the next start/resume, so this is not an error report either.
+                    if (/timed out|offline|not connected|network connection|could not connect|failed to fetch/i.test(msg)) { return; }
                     report('sync')(err);
                 });
         }, { once: true });
