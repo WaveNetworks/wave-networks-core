@@ -1,0 +1,9 @@
+{
+ "_comment": "Accepted code-audit findings (nokemo task #2974). CI fails only on a HIGH whose key is not listed here. Add a key ONLY for a triaged false positive, with its reason in accepted_why. Keys: python3 scripts/code-audit/code-audit.py --print-keys . --repo WaveNetworks/wave-networks-core",
+ "accepted": [
+  "web-installer-reachable|WaveNetworks/wave-networks-core|install/provision.php|9b4393f2d972"
+ ],
+ "accepted_why": {
+  "web-installer-reachable|WaveNetworks/wave-networks-core|install/provision.php|9b4393f2d972": "token-gated provisioning endpoint the runner must reach (hash_equals on per-deployment $provision_token); index.php beside it is denied (task #2972)"
+ }
+}
