@@ -37,7 +37,8 @@ function prime_shard($shard_id) {
                 PDO::ATTR_PERSISTENT => true,
                 PDO::ATTR_ERRMODE    => PDO::ERRMODE_EXCEPTION,
                 // One clock: UTC (clockFunctions.php).
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'",
+                // sanitize() is addslashes: it is only safe while NO_BACKSLASH_ESCAPES is off, so every connection strips it (2026-12-11 audit).
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00', sql_mode = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', @@SESSION.sql_mode, ','), ',NO_BACKSLASH_ESCAPES,', ','))",
             ]
         );
         $shard_connections[$shard_id] = $conn;

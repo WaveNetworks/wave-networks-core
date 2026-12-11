@@ -64,7 +64,8 @@ wn_key_ring_init(file_exists($configFile));
 // would do nothing here since there's no FPM worker to reuse the socket.
 $db = new PDO("mysql:host=$dbHostSpec;dbname=$dbInstance;charset=utf8mb4", $dbUserName, $dbPassword,
     // One clock for the whole stack: UTC (include/common/clockFunctions.php).
-    [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);
+    // sanitize() is addslashes: it is only safe while NO_BACKSLASH_ESCAPES is off, so every connection strips it (2026-12-11 audit).
+    [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00', sql_mode = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', @@SESSION.sql_mode, ','), ',NO_BACKSLASH_ESCAPES,', ','))"]);
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 // 4. Glob-include all helpers
