@@ -9,7 +9,7 @@ if (($action ?? null) == 'acceptReconsent') {
     $uid = $_SESSION['user_id'] ?? null;
 
     if (!$uid) { $errs['auth'] = 'Login required.'; }
-    if (empty($_POST['accept_updated'])) { $errs['accept'] = 'You must accept the updated policies to continue.'; }
+    if (empty($_POST['accept_updated'])) { $errs['accept'] = 'Tick the box to accept the policies and continue.'; }
 
     if (count($errs) <= 0 && !empty($_SESSION['reconsent_needed'])) {
         foreach ($_SESSION['reconsent_needed'] as $type => $version) {
@@ -17,7 +17,7 @@ if (($action ?? null) == 'acceptReconsent') {
         }
 
         unset($_SESSION['reconsent_needed']);
-        $_SESSION['success'] = 'Thank you for accepting the updated policies.';
+        $_SESSION['success'] = 'Thanks, you're all set.';
         header('Location: ' . (function_exists('get_post_login_home') ? get_post_login_home() : '../app/'));
         exit;
     } else {

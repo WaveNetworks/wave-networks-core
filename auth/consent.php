@@ -8,13 +8,16 @@ if (empty($_SESSION['user_id']) || empty($_SESSION['reconsent_needed'])) {
 }
 
 $reconsent = $_SESSION['reconsent_needed'];
-$page_title = 'Updated Policies';
+// A new account (e.g. just made with Google or Apple) has never accepted anything: nothing here is
+// an "update" to it, so it is asked plainly, not told the policies changed (core wn_legal_pending 'kind').
+$consent_first = !array_filter($reconsent, function ($v) { return ($v['kind'] ?? '') === 'update'; });
+$page_title = $consent_first ? 'Before you start' : 'Updated Policies';
 ob_start();
 ?>
 
-<h4 class="card-title mb-3">Updated Policies</h4>
+<h4 class="card-title mb-3"><?= $consent_first ? 'Before you start' : 'Updated Policies' ?></h4>
 
-<p class="text-muted">We've updated our policies. Please review and accept to continue.</p>
+<p class="text-muted"><?= $consent_first ? 'Please read and accept these to continue.' : "We've updated our policies. Please review and accept to continue." ?></p>
 
 <form method="post" action="">
     <input type="hidden" name="action" value="acceptReconsent">
@@ -44,7 +47,7 @@ ob_start();
     <div class="mb-3 form-check">
         <input type="checkbox" class="form-check-input" id="accept_updated" name="accept_updated" value="1" required>
         <label class="form-check-label" for="accept_updated">
-            I have read and accept the updated policies
+            <?= $consent_first ? 'I have read and accept these policies' : 'I have read and accept the updated policies' ?>
         </label>
     </div>
 
