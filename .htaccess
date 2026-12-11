@@ -18,7 +18,8 @@ ErrorDocument 500 /admin/error.php
     RewriteRule ^(login|signin|sign-in)/?$ /admin/auth/login.php [R=302,L,NC]
 
     # Block access to sensitive directories
-    RewriteRule ^(vendor|db_migrations|cron|tests|include|config|views|snippets|docker)(/|$) - [F,L]
+    # scripts/ tools/ tests/ are CLI probes and seeders deployed with the app; never web-runnable (task #2973)
+    RewriteRule ^(vendor|db_migrations|cron|tests|include|config|views|snippets|docker|scripts|tools)(/|$) - [F,L]
 
     # Serve branding assets from files directory via branding.php proxy
     RewriteRule ^branding/(.+)$ branding.php?f=$1 [L,QSA]
