@@ -94,6 +94,13 @@ if (php_sapi_name() !== 'cli' && function_exists('get_or_create_device')) {
     try { get_or_create_device(); } catch (Exception $e) { /* graceful */ }
 }
 
+// 6c. Refuse a cross-site POST that would ride the session cookie (csrfFunctions.php, task #2979).
+// A device token carries its own credential, so the bundled client is never checked here.
+if (php_sapi_name() !== 'cli' && function_exists('wn_csrf_guard')
+    && !(function_exists('wn_device_token') && wn_device_token() !== '')) {
+    wn_csrf_guard(false);
+}
+
 // 7. definition.php
 include(__DIR__ . '/definition.php');
 

@@ -58,6 +58,13 @@ if (function_exists('get_or_create_device') && !$__wn_service_only) {
     try { get_or_create_device(); } catch (Exception $e) { /* graceful */ }
 }
 
+// 6d. Refuse a cross-site POST that would ride the session cookie (csrfFunctions.php, task #2979).
+// A device token or a service key is its own credential: no cookie, nothing to forge. A call
+// with no signed-in session (a marketing site's public form) has nothing to ride either.
+if (function_exists('wn_csrf_guard') && !$_DEVICE_TOKEN_AUTH && !$_SERVICE_API_KEY && !empty($_SESSION['user_id'])) {
+    wn_csrf_guard(true);
+}
+
 // 7. definition.php
 include(__DIR__ . '/definition.php');
 

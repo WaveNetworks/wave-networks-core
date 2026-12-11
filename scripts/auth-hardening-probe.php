@@ -8,6 +8,8 @@
  *      (wn_revoke_user_tokens); validate_api_key has an idle expiry; wn_auto_login is set only
  *      through wn_set_auto_login_cookie (Secure on https, SameSite=Lax).
  *   5. apiAdminGrantSelfScopes needs a key that already holds provisioning:admin.
+ *   #2979 1c: wn_csrf_guard() in both bootstraps refuses a cross-site POST; enable2FA is POST-only
+ *      and never replaces a live secret.
  *
  * Run: php scripts/auth-hardening-probe.php   (exit 1 on any failure)
  */
@@ -68,6 +70,31 @@ foreach ($it as $f) {
 // ── 5. no self-granted scopes for a plain service key ────────────────────────
 $b = $block($src('include/actions/apiActions/useCaseActions.php'), 'apiAdminGrantSelfScopes');
 $ok($b !== '' && strpos($b, "in_array('provisioning:admin'") !== false, 'apiAdminGrantSelfScopes lets any service key raise its own scopes');
+
+// ── #2979 pattern 1c: a cross-site POST never reaches an action ──────────────
+require_once $root . '/include/common/csrfFunctions.php';
+$own = ['https://app.example'];
+$cases = [
+    ['POST', ['sec_fetch_site' => 'cross-site', 'origin' => 'https://evil.tld'], false, 'cross-site POST'],
+    ['POST', ['sec_fetch_site' => 'same-site', 'origin' => 'https://x.app.example'], false, 'sibling-subdomain POST'],
+    ['POST', ['origin' => 'null'], false, 'opaque-origin POST'],
+    ['POST', ['referer' => 'https://evil.tld/x'], false, 'foreign-referer POST'],
+    ['POST', ['sec_fetch_site' => 'cross-site'], false, 'cross-site POST with no Origin'],
+    ['POST', ['sec_fetch_site' => 'same-origin', 'origin' => 'https://app.example'], true, 'same-origin POST'],
+    ['POST', ['origin' => 'https://app.example'], true, 'own-origin POST (no Sec-Fetch)'],
+    ['POST', ['referer' => 'https://app.example/admin/app/'], true, 'own-referer POST'],
+    ['POST', [], true, 'server-to-server POST (webhook)'],
+    ['GET',  ['sec_fetch_site' => 'cross-site', 'origin' => 'https://evil.tld'], true, 'cross-site GET'],
+];
+foreach ($cases as [$m, $h, $accept, $label]) {
+    $ok((wn_csrf_decision($m, $h, $own) === '') === $accept, "wn_csrf_decision: $label should be " . ($accept ? 'accepted' : 'refused'));
+}
+$ok(wn_csrf_decision('POST', ['origin' => 'https://localhost'], $own, ['https://localhost']) === '', 'wn_csrf_decision refuses a CORS-listed app origin');
+$ok(wn_csrf_decision('POST', ['origin' => 'null'], $own, ['null']) !== '', 'wn_csrf_decision lets the CORS "null" entry through for a cookie session');
+$ok(strpos($src('include/common.php'), 'wn_csrf_guard(false)') !== false, 'common.php does not call wn_csrf_guard()');
+$ok(strpos($src('include/common_api.php'), 'wn_csrf_guard(true)') !== false, 'common_api.php does not call wn_csrf_guard()');
+$e2 = $block($src('include/actions/memberActions/twoFactorActions.php'), 'enable2FA');
+$ok($e2 !== '' && strpos($e2, "REQUEST_METHOD") !== false && strpos($e2, 'totp_enabled') !== false, 'enable2FA accepts a GET or overwrites a live 2FA secret');
 
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

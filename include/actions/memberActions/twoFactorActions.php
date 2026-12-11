@@ -10,6 +10,14 @@ if (($action ?? null) == 'enable2FA') {
     $errs = array();
 
     if (!$_SESSION['user_id']) { $errs['auth'] = 'Login required.'; }
+    // POST only, and never over a live secret: a GET or a forged request used to replace the
+    // secret of an account that already had 2FA on (task #2979). Turn it off first to re-enrol.
+    if (count($errs) <= 0 && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { $errs['method'] = 'Start two-factor setup from the Sign-in & security page.'; }
+    if (count($errs) <= 0) {
+        $uid_chk = (int)$_SESSION['user_id'];
+        $row_chk = db_fetch(db_query("SELECT totp_enabled FROM user WHERE user_id = '$uid_chk'"));
+        if ($row_chk && (int)$row_chk['totp_enabled'] === 1) { $errs['enabled'] = 'Two-factor sign-in is already on. Turn it off first to set up a new authenticator.'; }
+    }
     if (count($errs) <= 0 && ($why = twofa_enrol_blocker((int)$_SESSION['user_id'])) !== '') { $errs['email'] = $why; }
 
     if (count($errs) <= 0) {
