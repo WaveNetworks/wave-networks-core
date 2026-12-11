@@ -235,7 +235,8 @@ function wn_session_regenerate() {
  * and the approve-sign-in QR (task #2979 pattern 4). Never the raw Host header: a forged
  * `Host: evil.tld` on forgotPassword would otherwise mail the victim a live token pointing
  * at the attacker.
- *   1. $canonical_base_url in config.php (or env CANONICAL_BASE_URL), e.g. 'https://foo.com'
+ *   1. $canonical_base_url in config.php (or env CANONICAL_BASE_URL, or config/canonical_origin.txt
+ *      which the app's deploy writes from the repo variable CANONICAL_BASE_URL), e.g. 'https://foo.com'
  *      — only its scheme + host[:port] are used; the app path still comes from the script.
  *   2. else the request host, only if it is in $allowed_hosts (config) when that is set.
  *   3. else the request host if it is a plain hostname[:port]; logged once per request so
@@ -245,6 +246,16 @@ function wn_session_regenerate() {
 function wn_public_origin() {
     global $canonical_base_url, $allowed_hosts;
     $canon = !empty($canonical_base_url) ? (string)$canonical_base_url : (string)(getenv('CANONICAL_BASE_URL') ?: '');
+    if ($canon === '') {
+        // Written by the app's deploy from the repo variable CANONICAL_BASE_URL, so no
+        // per-server config.php edit is needed. Not a secret; first line only.
+        static $deployed = null;
+        if ($deployed === null) {
+            $f = __DIR__ . '/../../config/canonical_origin.txt';
+            $deployed = is_readable($f) ? trim((string)strtok((string)file_get_contents($f), "\n")) : '';
+        }
+        $canon = $deployed;
+    }
     if ($canon !== '') {
         $u = parse_url($canon);
         if (!empty($u['host'])) {

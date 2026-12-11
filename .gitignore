@@ -35,3 +35,4 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/
+config/canonical_origin.txt
