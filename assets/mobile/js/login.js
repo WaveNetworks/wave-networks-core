@@ -442,22 +442,34 @@ window.WnLogin = (function () {
         tradedCodes[m[1]] = 1;
         var v = '';
         try { v = localStorage.getItem(OAUTH_KEY) || ''; } catch (e) {}
-        var body = new FormData();
-        body.append('action', 'deviceOAuthExchange');
-        body.append('code', m[1]);
-        body.append('verifier', v);
-        fetch(window.WN_ENV.API_BASE + 'index.php', {
-            method: 'POST', body: body, headers: { 'X-Wn-Device': deviceId() },
-            credentials: window.WN_ENV.BUNDLED ? 'omit' : 'same-origin'
-        })
-            .then(function (r) { return r.json(); })
-            .then(function (json) {
-                var res = (json && json.results) || {};
-                if (json.error || !res.token) { fail((json && json.error) || 'Sign-in failed. Please try again.'); return; }
-                try { localStorage.removeItem(OAUTH_KEY); } catch (e) {}
-                signedIn(res);
+        // iOS often drops a request made the instant the app returns to the foreground from the
+        // browser ("network connection was lost"), so a NETWORK failure is retried after a beat;
+        // the code is single use, so an answer from the server (even an error) is never retried.
+        function exchange(attempt) {
+            var body = new FormData();
+            body.append('action', 'deviceOAuthExchange');
+            body.append('code', m[1]);
+            body.append('verifier', v);
+            fetch(window.WN_ENV.API_BASE + 'index.php', {
+                method: 'POST', body: body, headers: { 'X-Wn-Device': deviceId() },
+                credentials: window.WN_ENV.BUNDLED ? 'omit' : 'same-origin'
             })
-            .catch(function () { fail('Could not reach the server. Please try again.'); });
+                .then(function (r) {
+                    return r.json().catch(function () { return { error: 'Sign-in failed (the server sent an unexpected reply). Please try again.' }; });
+                }, function (netErr) {
+                    if (attempt < 3) { setTimeout(function () { exchange(attempt + 1); }, 900 * attempt); return null; }
+                    throw netErr;
+                })
+                .then(function (json) {
+                    if (json === null) return;   // retrying
+                    var res = (json && json.results) || {};
+                    if (json.error || !res.token) { fail((json && json.error) || 'Sign-in failed. Please try again.'); return; }
+                    try { localStorage.removeItem(OAUTH_KEY); } catch (e) {}
+                    signedIn(res);
+                })
+                .catch(function () { fail('Could not reach the server. Check your connection and try again.'); });
+        }
+        exchange(1);
         return true;
     }
 

@@ -56,7 +56,8 @@ body::before {
 // so it otherwise floats over the login screen).
 body.wn-chromeless {
     #sidebar, #sidebarBackdrop, .navbar.sticky-top, .app-footer,
-    #feedbackTabTrigger, #feedbackOffcanvas { display: none !important; }
+    #feedbackTabTrigger, #feedbackOffcanvas,
+    [data-wn-chrome] { display: none !important; }   // an app's own chrome (tab bar, islands) opts in
     #wrapper { display: block; }
 }
 
