@@ -15,6 +15,8 @@
  * @return array  Sorted array of float version numbers
  */
 function get_available_migrations($db_type, $base_dir = null) {
+    // A path segment, not free text (security #2975).
+    if (!preg_match('/^[a-z_][a-z0-9_]*$/', (string)$db_type)) return [];
     if ($base_dir === null) {
         $base_dir = __DIR__ . '/../../db_migrations/';
     }
@@ -174,7 +176,8 @@ function run_migration($conn, $file, $type, $version, $ledger = 'db_version') {
         }
 
         // Update db_version table
-        $conn->exec("UPDATE `$ledger` SET version = $version WHERE version_id = 1");
+        // $version is a number from a file name; it goes in as one (security #2975).
+        $conn->prepare("UPDATE `$ledger` SET version = ? WHERE version_id = 1")->execute([number_format((float)$version, 1, '.', '')]);
 
         // DDL statements (CREATE TABLE, ALTER TABLE, DROP TABLE) cause an implicit
         // commit in MySQL, ending any active transaction. If that happened, commit()

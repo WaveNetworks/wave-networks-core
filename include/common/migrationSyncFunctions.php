@@ -324,18 +324,47 @@ function sync_external_user($source, $ext_user) {
  * @param string|null $since Only sync users created/modified after this datetime (for incremental)
  * @return array   ['total' => int, 'synced' => int, 'conflicts' => int, 'skipped' => int, 'already' => int]
  */
+/**
+ * A migration source's table / column name: plain identifier only, because it is interpolated
+ * into SQL against the external DB (security #2975). The helper enforces it; the settings form
+ * checks the same rule, but a row edited any other way is refused here too.
+ */
+function wn_migration_source_ident($name) {
+    $name = (string)$name;
+    return preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $name) ? $name : null;
+}
+
+/** The source's identifiers, validated: [table, id, email, pass, fname, lname] or null when a required one is bad. */
+function wn_migration_source_idents($source) {
+    $out = [];
+    foreach (['user_table', 'col_id', 'col_email'] as $k) {
+        $v = wn_migration_source_ident($source[$k] ?? '');
+        if ($v === null) { error_log("Migration: refused unsafe $k in migration_source"); return null; }
+        $out[] = $v;
+    }
+    foreach (['col_password', 'col_first_name', 'col_last_name'] as $k) {
+        $raw = (string)($source[$k] ?? '');
+        if ($raw === '') { $out[] = ''; continue; }
+        $v = wn_migration_source_ident($raw);
+        if ($v === null) { error_log("Migration: refused unsafe $k in migration_source"); return null; }
+        $out[] = $v;
+    }
+    return $out;
+}
+
 function sync_batch($source, $limit = 500, $offset = 0, $since = null) {
+    $limit  = max(1, min(5000, (int)$limit));
+    $offset = max(0, (int)$offset);
+    $idents = wn_migration_source_idents($source);
+    if ($idents === null) {
+        return ['total' => 0, 'synced' => 0, 'conflicts' => 0, 'skipped' => 0, 'already' => 0, 'error' => 'The migration source has an invalid table or column name.'];
+    }
     $extDb = connect_external_db($source);
     if (!$extDb) {
         return ['total' => 0, 'synced' => 0, 'conflicts' => 0, 'skipped' => 0, 'already' => 0, 'error' => 'Could not connect to external database.'];
     }
 
-    $table      = $source['user_table'];
-    $col_id     = $source['col_id'];
-    $col_email  = $source['col_email'];
-    $col_pass   = $source['col_password'];
-    $col_fname  = $source['col_first_name'];
-    $col_lname  = $source['col_last_name'];
+    [$table, $col_id, $col_email, $col_pass, $col_fname, $col_lname] = $idents;
 
     // Build query
     $where_parts = [];
@@ -484,9 +513,9 @@ function link_saml_migration_map($core_user_id, $email, $saml_slug) {
     $extDb = connect_external_db($source);
     if (!$extDb) return false;
 
-    $col_id    = $source['col_id'];
-    $col_email = $source['col_email'];
-    $table     = $source['user_table'];
+    $idents = wn_migration_source_idents($source);
+    if ($idents === null) return false;
+    [$table, $col_id, $col_email] = $idents;
 
     try {
         $stmt = $extDb->prepare("SELECT `$col_id` AS id FROM `$table` WHERE `$col_email` = :email LIMIT 1");

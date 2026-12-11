@@ -39,6 +39,13 @@ if (($_POST['action'] ?? '') == 'saveMigrationSource') {
     if (!$user_table)  { $errs['user_table'] = 'User table name is required.'; }
     if (!$col_id)      { $errs['col_id'] = 'ID column is required.'; }
     if (!$col_email)   { $errs['col_email'] = 'Email column is required.'; }
+    // Table and column names go into SQL as identifiers: letters, digits and _ only (security #2975).
+    foreach (['user_table' => $user_table, 'col_id' => $col_id, 'col_email' => $col_email, 'col_password' => $col_password,
+              'col_first_name' => $col_fname, 'col_last_name' => $col_lname] as $k => $v) {
+        if ($v !== '' && !isset($errs[$k]) && !preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $v)) {
+            $errs[$k] = 'Use a plain table or column name (letters, numbers and _ only).';
+        }
+    }
     if (!in_array($salt_pos, ['append', 'prepend'])) { $errs['salt_position'] = 'Salt position must be append or prepend.'; }
     if ($db_port < 1 || $db_port > 65535) { $errs['db_port'] = 'Invalid port number.'; }
 

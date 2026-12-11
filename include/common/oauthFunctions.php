@@ -68,8 +68,8 @@ function oauth_provider($provider_name) {
 
 /** The enabled oauth_provider row for $provider_name, or null. */
 function oauth_provider_row($provider_name) {
-    $n = sanitize((string)$provider_name, SQL);
-    $r = db_query("SELECT * FROM oauth_provider WHERE provider_name = '$n' AND is_enabled = 1 ORDER BY provider_id DESC LIMIT 1");
+    $r = db_query_prepared("SELECT * FROM oauth_provider WHERE provider_name = ? AND is_enabled = 1 ORDER BY provider_id DESC LIMIT 1",
+                           [(string)$provider_name]);
     $row = $r ? db_fetch($r) : null;
     return $row ?: null;
 }
@@ -247,18 +247,20 @@ function oauth_handle_callback_page($opts = []) {
         exit;
     }
 
-    $s_provider = sanitize($provider, SQL);
-    $s_oid      = sanitize($userData['oauth_id'], SQL);
+    // Bound, never interpolated (security #2975): these come from the provider's response.
+    $s_provider = (string)$provider;
+    $s_oid      = (string)$userData['oauth_id'];
 
     // 1. Already signed in: this is "link my account" (not for the phone: whoever this browser
     //    happens to be signed in as is not who is signing in on the phone).
     if (!empty($_SESSION['user_id']) && !oauth_device_pending()) {
         $uid = (int)$_SESSION['user_id'];
-        $other = db_fetch(db_query("SELECT user_id FROM user WHERE oauth_provider = '$s_provider' AND oauth_id = '$s_oid' AND user_id <> '$uid' LIMIT 1"));
+        $other = db_fetch(db_query_prepared("SELECT user_id FROM user WHERE oauth_provider = ? AND oauth_id = ? AND user_id <> ? LIMIT 1",
+                                            [$s_provider, $s_oid, $uid]));
         if ($other) {
             $_SESSION['error'] = 'That ' . $label . ' account is already linked to a different account.';
         } else {
-            db_query("UPDATE user SET oauth_provider = '$s_provider', oauth_id = '$s_oid' WHERE user_id = '$uid'");
+            db_query_prepared("UPDATE user SET oauth_provider = ?, oauth_id = ? WHERE user_id = ?", [$s_provider, $s_oid, $uid]);
             oauth_save_refresh_token($uid, $provider, $userData['refresh_token'] ?? '');
             $_SESSION['success'] = $label . ' sign-in is linked to your account.';
         }
@@ -267,7 +269,7 @@ function oauth_handle_callback_page($opts = []) {
     }
 
     // 2. Linked before.
-    $user = db_fetch(db_query("SELECT * FROM user WHERE oauth_provider = '$s_provider' AND oauth_id = '$s_oid' LIMIT 1"));
+    $user = db_fetch(db_query_prepared("SELECT * FROM user WHERE oauth_provider = ? AND oauth_id = ? LIMIT 1", [$s_provider, $s_oid]));
     if ($user) {
         $user = get_user((int)$user['user_id']);
         oauth_save_refresh_token((int)$user['user_id'], $provider, $userData['refresh_token'] ?? '');
@@ -311,9 +313,8 @@ function oauth_handle_callback_page($opts = []) {
     }
 
     $shard_id   = get_least_loaded_shard();
-    $safe_email = sanitize($userData['email'], SQL);
-    $r = db_query("INSERT INTO user (email, shard_id, is_confirmed, oauth_provider, oauth_id, created_date)
-                   VALUES ('$safe_email', '$shard_id', 1, '$s_provider', '$s_oid', NOW())");
+    $r = db_query_prepared("INSERT INTO user (email, shard_id, is_confirmed, oauth_provider, oauth_id, created_date)
+                            VALUES (?, ?, 1, ?, ?, NOW())", [(string)$userData['email'], $shard_id, $s_provider, $s_oid]);
     if (!$r) {
         error_log('oauth register failed: ' . db_error());
         $_SESSION['error'] = 'Could not create your account. Please try again.';
@@ -325,8 +326,8 @@ function oauth_handle_callback_page($opts = []) {
     oauth_save_refresh_token((int)$new_id, $provider, $userData['refresh_token'] ?? '');
     $nameParts = explode(' ', trim((string)$userData['name']), 2);
     prime_shard($shard_id);
-    db_query_shard($shard_id, "INSERT INTO user_profile (user_id, first_name, last_name, created)
-                    VALUES ('$new_id', '" . sanitize($nameParts[0] ?? '', SQL) . "', '" . sanitize($nameParts[1] ?? '', SQL) . "', NOW())");
+    db_query_shard_prepared($shard_id, "INSERT INTO user_profile (user_id, first_name, last_name, created) VALUES (?, ?, ?, NOW())",
+                            [(int)$new_id, (string)($nameParts[0] ?? ''), (string)($nameParts[1] ?? '')]);
     $_SESSION['shard_id'] = $shard_id;
     create_home_dir_id($new_id);
 
@@ -344,11 +345,12 @@ function oauth_apply_pending_link($user, $method) {
     if ($method !== 'email_code' || (int)$p['user_id'] !== (int)$user['user_id']) return false;
 
     $uid = (int)$user['user_id'];
-    $s_provider = sanitize($p['provider'], SQL);
-    $s_oid      = sanitize($p['oauth_id'], SQL);
-    $taken = db_fetch(db_query("SELECT user_id FROM user WHERE oauth_provider = '$s_provider' AND oauth_id = '$s_oid' AND user_id <> '$uid' LIMIT 1"));
+    $s_provider = (string)$p['provider'];
+    $s_oid      = (string)$p['oauth_id'];
+    $taken = db_fetch(db_query_prepared("SELECT user_id FROM user WHERE oauth_provider = ? AND oauth_id = ? AND user_id <> ? LIMIT 1",
+                                        [$s_provider, $s_oid, $uid]));
     if (!$taken) {
-        db_query("UPDATE user SET oauth_provider = '$s_provider', oauth_id = '$s_oid' WHERE user_id = '$uid'");
+        db_query_prepared("UPDATE user SET oauth_provider = ?, oauth_id = ? WHERE user_id = ?", [$s_provider, $s_oid, $uid]);
         if (!empty($p['refresh']) && function_exists('wn_secret_open')) {
             oauth_save_refresh_token($uid, $p['provider'], wn_secret_open($p['refresh']));
         }
@@ -376,9 +378,9 @@ function oauth_device_handoff($user, $method) {
 
     $code = bin2hex(random_bytes(24));
     $uid  = (int)$user['user_id'];
-    db_query("INSERT INTO oauth_handoff (code_hash, challenge, user_id, provider, created, expires_at)
-              VALUES ('" . hash('sha256', $code) . "', '" . sanitize($d['challenge'], SQL) . "', '$uid', '"
-              . sanitize(substr((string)$method, 0, 30), SQL) . "', NOW(), NOW() + INTERVAL 5 MINUTE)");
+    db_query_prepared("INSERT INTO oauth_handoff (code_hash, challenge, user_id, provider, created, expires_at)
+                       VALUES (?, ?, ?, ?, NOW(), NOW() + INTERVAL 5 MINUTE)",
+                      [hash('sha256', $code), (string)$d['challenge'], $uid, substr((string)$method, 0, 30)]);
     if (function_exists('record_login')) { record_login($uid, $method, 'success'); }
 
     $url = $d['scheme'] . '://open/auth?c=' . $code;
@@ -410,14 +412,14 @@ function oauth_device_exchange($code, $verifier) {
         return 'That sign-in link is not valid. Start again from the app.';
     }
     $h   = hash('sha256', $code);
-    $row = db_fetch(db_query("SELECT * FROM oauth_handoff WHERE code_hash = '$h' LIMIT 1"));
+    $row = db_fetch(db_query_prepared("SELECT * FROM oauth_handoff WHERE code_hash = ? LIMIT 1", [$h]));
     if (!$row || $row['used_at'] !== null || strtotime($row['expires_at'] . ' UTC') < time()) {
         return 'That sign-in has expired or was already used. Start again from the app.';
     }
     if (!hash_equals($row['challenge'], hash('sha256', $verifier))) {
         return 'That sign-in was started on another device. Start again from the app.';
     }
-    $r = db_query("UPDATE oauth_handoff SET used_at = NOW() WHERE code_hash = '$h' AND used_at IS NULL");
+    $r = db_query_prepared("UPDATE oauth_handoff SET used_at = NOW() WHERE code_hash = ? AND used_at IS NULL", [$h]);
     if (!$r || (method_exists($r, 'rowCount') && $r->rowCount() < 1)) {
         return 'That sign-in has expired or was already used. Start again from the app.';
     }
@@ -587,7 +589,7 @@ function oauth_save_refresh_token($user_id, $provider, $token) {
  */
 function oauth_revoke_user_tokens($user_id, $shard_id = null) {
     $uid = (int)$user_id;
-    $r = db_query("SELECT provider, refresh_token FROM oauth_token WHERE user_id = '$uid'");
+    $r = db_query_prepared("SELECT provider, refresh_token FROM oauth_token WHERE user_id = ?", [$uid]);
     $rows = $r ? db_fetch_all($r) : [];
     foreach (($rows ?: []) as $row) {
         if ($row['provider'] !== 'apple') continue;
@@ -604,7 +606,7 @@ function oauth_revoke_user_tokens($user_id, $shard_id = null) {
             error_log("apple revoke user=$uid: " . $e->getMessage());
         }
     }
-    db_query("DELETE FROM oauth_token WHERE user_id = '$uid'");
+    db_query_prepared("DELETE FROM oauth_token WHERE user_id = ?", [$uid]);
 }
 if (function_exists('register_delete_user_data_hook')) {
     register_delete_user_data_hook('oauth_revoke_user_tokens');

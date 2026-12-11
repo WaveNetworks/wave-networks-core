@@ -13,7 +13,7 @@ use OneLogin\Saml2\Settings as SamlSettings;
  */
 function get_saml_provider($saml_provider_id) {
     $id = (int)$saml_provider_id;
-    $r = db_query("SELECT * FROM saml_provider WHERE saml_provider_id = '$id'");
+    $r = db_query_prepared("SELECT * FROM saml_provider WHERE saml_provider_id = ?", [$id]);
     return db_fetch($r);
 }
 
@@ -22,8 +22,7 @@ function get_saml_provider($saml_provider_id) {
  * Used by ACS endpoint to identify which IdP sent the response.
  */
 function get_saml_provider_by_slug($slug) {
-    $safe = sanitize($slug, SQL);
-    $r = db_query("SELECT * FROM saml_provider WHERE slug = '$safe'");
+    $r = db_query_prepared("SELECT * FROM saml_provider WHERE slug = ?", [(string)$slug]);
     return db_fetch($r);
 }
 

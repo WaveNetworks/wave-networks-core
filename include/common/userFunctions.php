@@ -53,8 +53,10 @@ function get_user_profile($user_id, $shard_id) {
  * @return array ['users' => [], 'total' => int]
  */
 function get_users_paginated($page = 1, $per_page = 20, $search = '', $sort = 'user_id', $dir = 'DESC') {
+    // The helper enforces its own contract (security #2975): ints only, page >= 1, a sane page size.
+    $page = max(1, (int)$page);
+    $per_page = max(1, min(500, (int)$per_page));
     $offset = ($page - 1) * $per_page;
-    $per_page = (int)$per_page;
 
     $allowed_sort = ['user_id', 'email', 'created_date', 'last_login', 'shard_id'];
     if (!in_array($sort, $allowed_sort)) $sort = 'user_id';

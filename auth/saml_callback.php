@@ -73,10 +73,9 @@ if (isset($_GET['acs']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($user) {
         // Existing user — link SAML if not already linked
         if (!$user['oauth_provider']) {
-            $safe_provider = sanitize('saml:' . $slug, SQL);
-            $safe_id       = sanitize($userData['name_id'], SQL);
-            db_query("UPDATE user SET oauth_provider = '$safe_provider', oauth_id = '$safe_id'
-                      WHERE user_id = '{$user['user_id']}'");
+            // Bound, never interpolated (security #2975): name_id comes from the IdP's assertion.
+            db_query_prepared("UPDATE user SET oauth_provider = ?, oauth_id = ? WHERE user_id = ?",
+                              ['saml:' . $slug, (string)$userData['name_id'], (int)$user['user_id']]);
         }
 
         // Check 2FA
@@ -116,20 +115,16 @@ if (isset($_GET['acs']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $shard_id      = get_least_loaded_shard();
-        $safe_email    = sanitize($userData['email'], SQL);
-        $safe_provider = sanitize('saml:' . $slug, SQL);
-        $safe_oid      = sanitize($userData['name_id'], SQL);
-
-        $r = db_query("INSERT INTO user (email, shard_id, is_confirmed, oauth_provider, oauth_id, created_date)
-                        VALUES ('$safe_email', '$shard_id', 1, '$safe_provider', '$safe_oid', NOW())");
+        $r = db_query_prepared("INSERT INTO user (email, shard_id, is_confirmed, oauth_provider, oauth_id, created_date)
+                                VALUES (?, ?, 1, ?, ?, NOW())",
+                               [(string)$userData['email'], $shard_id, 'saml:' . $slug, (string)$userData['name_id']]);
 
         if ($r) {
             $new_id = db_insert_id();
 
             prime_shard($shard_id);
-            db_query_shard($shard_id, "INSERT INTO user_profile (user_id, first_name, last_name, created)
-                            VALUES ('$new_id', '" . sanitize($userData['first_name'] ?? '', SQL) . "',
-                                    '" . sanitize($userData['last_name'] ?? '', SQL) . "', NOW())");
+            db_query_shard_prepared($shard_id, "INSERT INTO user_profile (user_id, first_name, last_name, created) VALUES (?, ?, ?, NOW())",
+                                    [(int)$new_id, (string)($userData['first_name'] ?? ''), (string)($userData['last_name'] ?? '')]);
 
             $_SESSION['shard_id'] = $shard_id;
             create_home_dir_id($new_id);
