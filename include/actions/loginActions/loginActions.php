@@ -254,7 +254,12 @@ if (($action ?? null) == 'resetPassword') {
 if (($action ?? null) == 'confirmAccount') {
     $hash = $_GET['hash'] ?? $_POST['hash'] ?? '';
 
-    if ($hash) {
+    if (is_string($hash) && strncmp($hash, 'ec.', 3) === 0) {
+        // An email-change confirmation (emailChangeFunctions.php), not a new account.
+        $why = wn_email_change_apply(substr($hash, 3));
+        if ($why === '') { $_SESSION['success'] = 'Your email address has been changed.'; }
+        else { $_SESSION['error'] = $why; }
+    } elseif ($hash) {
         $safe_hash = sanitize($hash, SQL);
         $r = db_query("SELECT user_id FROM user WHERE confirm_hash = '$safe_hash' AND is_confirmed = 0");
         $user = db_fetch($r);

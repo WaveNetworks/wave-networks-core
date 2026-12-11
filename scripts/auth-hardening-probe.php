@@ -137,5 +137,19 @@ $ok(wn_request_is_device_token(), 'wn_request_is_device_token wrong for a sessio
 $_SESSION = [];
 $ok(!wn_request_is_device_token(), 'wn_request_is_device_token true with no device token');
 
+// ── #2979 pattern 3: an email change is a signed, single-use, expiring link ──
+if (!function_exists('wn_pepper_ring')) { function wn_pepper_ring() { return ['current' => 'p9', 'keys' => ['p9' => 'probe-pepper']]; } }
+require_once $root . '/include/common/emailChangeFunctions.php';
+$tok = wn_email_change_token(7, 'Old@x.test', 'new@x.test');
+$d = wn_email_change_verify($tok);
+$ok($d && $d['u'] === 7 && $d['o'] === 'old@x.test' && $d['n'] === 'new@x.test', 'email-change token does not round-trip');
+[$b, $s] = explode('.', $tok);
+$forged = rtrim(strtr(base64_encode(json_encode(['u' => 1, 'o' => 'old@x.test', 'n' => 'evil@x.test', 'x' => time() + 99])), '+/', '-_'), '=');
+$ok(wn_email_change_verify($forged . '.' . $s) === null, 'email-change token accepts a forged payload');
+$ok(wn_email_change_verify(wn_email_change_token(7, 'a@x.test', 'b@x.test', time() - 1)) === null, 'email-change token accepts an expired link');
+$ok(!wn_email_change_check_password(['password' => 'h'], ''), 'email change allowed with no current password');
+$la = $src('include/actions/loginActions/loginActions.php');
+$ok(strpos($block($la, 'confirmAccount'), 'wn_email_change_apply(') !== false, 'confirmAccount does not route ec. links to wn_email_change_apply');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);
