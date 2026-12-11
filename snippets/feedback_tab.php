@@ -10,12 +10,14 @@
 if (empty($_SESSION['user_id'])) return;
 ?>
 
-<!-- Floating feedback trigger tab -->
+<!-- Floating feedback trigger tab. Lower third of the screen by default (owner 2026-12-11: "get the
+     feedback to the lower third of the vh by default"): centred at 80vh, capped so it stays above a
+     phone tab bar (~84px) on short screens. -->
 <!-- onclick captures BEFORE Bootstrap shows the offcanvas; data-bs-toggle is removed
      so we can sequence: capture → then open. submitFeedbackTrigger() opens it. -->
 <button type="button" id="feedbackTabTrigger" class="btn btn-primary shadow"
         onclick="openFeedbackTabWithCapture()"
-        style="position:fixed; right:0; top:50%; transform:translateX(calc(50% - 0.75em)) translateY(-50%) rotate(-90deg);
+        style="position:fixed; right:0; top:min(80vh, calc(100vh - 170px)); transform:translateX(calc(50% - 0.75em)) translateY(-50%) rotate(-90deg);
                z-index:1040; border-radius:0.375rem 0.375rem 0 0; padding:0.2rem 1rem 1rem 1rem; font-size:0.85rem; letter-spacing:0.03em;">
     <i class="bi bi-chat-left-text me-1"></i>Feedback
 </button>
