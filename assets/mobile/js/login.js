@@ -428,8 +428,20 @@ window.WnLogin = (function () {
         oauthStartedAt = Date.now();
         var v = newVerifier();
         try { localStorage.setItem(OAUTH_KEY, v); } catch (e) { /* the exchange will say so */ }
-        Platform.openExternal(window.WN_ENV.AUTH_BASE + 'oauth_callback.php?provider=' + encodeURIComponent(provider)
-            + '&device=1&challenge=' + sha256hex(v));
+        var url = window.WN_ENV.AUTH_BASE + 'oauth_callback.php?provider=' + encodeURIComponent(provider)
+            + '&device=1&challenge=' + sha256hex(v);
+        // iOS binaries with cordova-plugin-wn-scheme 1.1 sign in through Apple's sign-in sheet, which
+        // closes itself and hands {APP_SCHEME}://open/auth?c=… straight back. Older binaries (and
+        // Android) use the system browser, whose hand-off page links back to the app.
+        var sheet = window.WnAuthSession, scheme = window.WN_ENV.APP_SCHEME;
+        if (sheet && typeof sheet.start === 'function' && scheme) {
+            sheet.start(url, scheme).then(function (back) { oauthReturn(back); }, function (e) {
+                if (/cancel/i.test(String(e && e.message))) return;   // they closed the sheet
+                Platform.openExternal(url);
+            });
+            return;
+        }
+        Platform.openExternal(url);
     }
 
     var tradedCodes = {};
