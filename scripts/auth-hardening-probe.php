@@ -8,6 +8,9 @@
  *      (wn_revoke_user_tokens); validate_api_key has an idle expiry; wn_auto_login is set only
  *      through wn_set_auto_login_cookie (Secure on https, SameSite=Lax).
  *   5. apiAdminGrantSelfScopes needs a key that already holds provisioning:admin.
+ *   1. Sign-in lockout per account and per IP (wn_login_throttle_refusal) on login, deviceLogin and
+ *      verify2FA; at most WN_2FA_MAX_TRIES codes per pending sign-in; a TOTP code is spent once
+ *      used (totp_verify_login + user.totp_last_step).
  *   #2979 1c: wn_csrf_guard() in both bootstraps refuses a cross-site POST; enable2FA is POST-only
  *      and never replaces a live secret.
  *
@@ -25,6 +28,27 @@ $block = function ($code, $name) {
     $j = strpos($code, "\nif ((\$action", $i + 1);
     return substr($code, $i, $j === false ? null : $j - $i);
 };
+
+// ── 1. brute force ───────────────────────────────────────────────────────────
+if (!function_exists('sanitize')) { function sanitize($v) { return $v; } }
+require $root . '/include/common/loginHistoryFunctions.php';
+$ok(wn_login_throttle_decision(0, 0) === '', 'throttle refuses a clean account');
+$ok(wn_login_throttle_decision(WN_LOGIN_FAIL_MAX_USER, 0) !== '', 'throttle allows an account at its failure cap');
+$ok(wn_login_throttle_decision(0, WN_LOGIN_FAIL_MAX_IP) !== '', 'throttle allows an IP at its failure cap');
+$ok(WN_2FA_MAX_TRIES <= 5, 'more than 5 TOTP tries per pending sign-in');
+require $root . '/include/common/totpFunctions.php';
+$ok(totp_step_is_fresh(100, null) && totp_step_is_fresh(101, '100'), 'a fresh TOTP step is refused');
+$ok(!totp_step_is_fresh(100, '100') && !totp_step_is_fresh(99, 100) && !totp_step_is_fresh(0, null), 'a used TOTP step is accepted again');
+$login = $src('include/actions/loginActions/loginActions.php');
+$l = $block($login, 'login');
+$ok(strpos($l, 'wn_login_throttle_refusal(') !== false, 'login has no account/IP lockout');
+$v = $block($login, 'verify2FA');
+$ok(strpos($v, 'wn_login_throttle_refusal(') !== false && strpos($v, 'WN_2FA_MAX_TRIES') !== false
+    && strpos($v, 'totp_verify_login(') !== false && strpos($v, 'totp_verify(') === false, 'verify2FA: no lockout, no try cap, or a replayable code');
+$dl = $src('include/actions/apiActions/mobileAuthActions.php');
+$ok(strpos($dl, 'wn_login_throttle_refusal(') !== false && strpos($dl, 'totp_verify_login(') !== false
+    && strpos($dl, 'totp_verify(') === false, 'deviceLogin: no lockout or a replayable code');
+$ok(strpos($src('db_migrations/main/7.3.sql'), 'totp_last_step') !== false, 'main/7.3 does not add user.totp_last_step');
 
 // ── 2. owner / agent accounts ────────────────────────────────────────────────
 require $root . '/include/common/ownerFunctions.php';

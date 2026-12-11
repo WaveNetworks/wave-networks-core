@@ -78,3 +78,4 @@ shard/1.5	push_subscription.approve_signin: revoke a phone from approving sign-i
 shard/1.6	push_subscription.device_key_hash: sign-in approvals tied to a biometric-gated device key (task #2662)
 main/7.1	thanks_consent: opt-in to be thanked by first name for a request that ships (task #2725)
 main/7.2	user.is_agent: automation/agent account, never owner, never passes a human gate (task #2779)
+main/7.3	user.totp_last_step + login_history idx_ip_created: sign-in lockout and TOTP replay guard (task #2980)

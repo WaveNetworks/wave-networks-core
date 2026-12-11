@@ -25,8 +25,11 @@ if (($action ?? null) == 'login') {
 
     if (count($errs) <= 0) {
         $user = get_user_by_email($email);
+        $why  = wn_login_throttle_refusal($user['user_id'] ?? 0);
 
-        if (!$user) {
+        if ($why !== '') {
+            $errs['auth'] = $why;
+        } elseif (!$user) {
             $errs['auth'] = 'Invalid email or password.';
         } elseif (!verify_password($password, $user['password'] ?? '')) {
             // Password check failed — try legacy password rehash for migrated users
@@ -60,6 +63,7 @@ if (($action ?? null) == 'login') {
         if ($user['totp_enabled']) {
             $_SESSION['2fa_pending'] = true;
             $_SESSION['2fa_user_id'] = $user['user_id'];
+            unset($_SESSION['2fa_tries']);
             $_SESSION['2fa_first_factor'] = 'password';      // the email fallback may finish this one (twofaEmailFunctions.php)
             header('Location: 2fa.php');
             exit;
@@ -103,9 +107,9 @@ if (($action ?? null) == 'login') {
         header('Location: ' . (function_exists('get_post_login_home') ? get_post_login_home() : '../app/'));
         exit;
     } else {
-        // Record failed login attempt
-        if (function_exists('record_login') && !empty($user['user_id'])) {
-            record_login($user['user_id'], 'password', 'failed');
+        // Record failed login attempt (an unknown email as user 0, so the IP lockout sees it)
+        if (function_exists('record_login') && empty($errs['captcha']) && empty($why)) {
+            record_login((int)($user['user_id'] ?? 0), 'password', 'failed');
         }
         $_SESSION['error'] = implode('<br>', $errs);
     }
@@ -399,14 +403,28 @@ if (($action ?? null) == 'verify2FA') {
 
     if (!$code) { $errs['code'] = 'Please enter your authentication code.'; }
 
+    $user = null;
     if (count($errs) <= 0) {
         $user = get_user($_SESSION['2fa_user_id']);
-        if (!$user || !totp_verify($user['totp_secret'], $code)) {
-            $errs['code'] = 'Invalid authentication code.';
+        // Task #2980 item 1: account/IP lockout, then at most WN_2FA_MAX_TRIES codes per
+        // pending sign-in, and a code is spent once used (totp_verify_login).
+        $why = $user ? wn_login_throttle_refusal($user['user_id']) : '';
+        if ($why !== '') {
+            $errs['code'] = $why;
+        } elseif (!$user || !totp_verify_login($user, $code)) {
+            $_SESSION['2fa_tries'] = (int)($_SESSION['2fa_tries'] ?? 0) + 1;
+            if ($user) { record_login($user['user_id'], '2fa', 'failed'); }
+            if ($_SESSION['2fa_tries'] >= WN_2FA_MAX_TRIES) {
+                unset($_SESSION['2fa_pending'], $_SESSION['2fa_user_id'], $_SESSION['2fa_first_factor'], $_SESSION['2fa_tries']);
+                $errs['code'] = 'Too many wrong codes. Sign in with your password again.';
+            } else {
+                $errs['code'] = 'Invalid authentication code.';
+            }
         }
     }
 
     if (count($errs) <= 0) {
+        unset($_SESSION['2fa_tries']);
         wn_2fa_finish($user, '2fa');
     } else {
         $_SESSION['error'] = implode('<br>', $errs);

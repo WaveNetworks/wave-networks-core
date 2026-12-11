@@ -31,8 +31,14 @@ if (($_POST['action'] ?? '') == 'deviceLogin') {
     $user = false;
     if (count($errs) <= 0) {
         $user = get_user_by_email($email);
+        // Task #2980 item 1: the same account/IP lockout as the web login.
+        $why  = wn_login_throttle_refusal($user['user_id'] ?? 0);
 
-        if (!$user) {
+        if ($why !== '') {
+            $errs['auth'] = $why;
+            $user = false;
+        } elseif (!$user) {
+            record_login(0, 'password', 'failed');
             $errs['auth'] = 'Invalid email or password.';
         } elseif (!verify_password($password, $user['password'] ?? '')) {
             // Same legacy-password path the web login takes, so migrated users can
@@ -47,6 +53,7 @@ if (($_POST['action'] ?? '') == 'deviceLogin') {
             } else {
                 $errs['auth'] = 'Invalid email or password.';
             }
+            if (!empty($errs['auth'])) { record_login($user['user_id'], 'password', 'failed'); }
         }
     }
 
@@ -66,10 +73,9 @@ if (($_POST['action'] ?? '') == 'deviceLogin') {
     // and it is NOT an error the user did anything wrong.
     if (count($errs) <= 0 && !empty($user['totp_enabled'])) {
         if ($totp === '') {
-            if (function_exists('record_login')) { record_login($user['user_id'], '2fa', 'failed'); }
             $data['totp_required'] = true;
             $_SESSION['error'] = 'Enter your authentication code.';
-        } elseif (!totp_verify($user['totp_secret'], $totp)) {
+        } elseif (!totp_verify_login($user, $totp)) {
             if (function_exists('record_login')) { record_login($user['user_id'], '2fa', 'failed'); }
             $errs['auth'] = 'Invalid authentication code.';
         }

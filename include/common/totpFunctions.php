@@ -52,6 +52,29 @@ function totp_verify($secret, $code) {
 }
 
 /**
+ * Verify a SIGN-IN code for $user and spend it (task #2980 item 1): a code whose time-step
+ * is not newer than the last one accepted for this account is refused, so a code seen over
+ * a shoulder or in a log cannot be replayed inside its 90-second window.
+ */
+function totp_verify_login($user, $code) {
+    $step = 0;
+    if (!totp_instance()->verifyCode(wn_secret_open($user['totp_secret'] ?? ''), (string)$code, 1, null, $step)) {
+        return false;
+    }
+    if (!totp_step_is_fresh($step, $user['totp_last_step'] ?? null)) { return false; }
+    $uid = (int)$user['user_id'];
+    $st  = (int)$step;
+    // Conditional, so two requests racing with the same code cannot both win.
+    $r = db_query("UPDATE user SET totp_last_step = '$st' WHERE user_id = '$uid' AND (totp_last_step IS NULL OR totp_last_step < '$st')");
+    return $r && $r->rowCount() > 0;
+}
+
+/** Pure: is time-step $step newer than the last accepted one? */
+function totp_step_is_fresh($step, $last) {
+    return (int)$step > 0 && ($last === null || $last === '' || (int)$step > (int)$last);
+}
+
+/**
  * Why this user may NOT turn on a second factor yet, or '' if they may.
  * Owner rule (task #2658): 2FA needs a verified email first, because the verified
  * email is the way back in after a lost authenticator. Without it, one lost phone

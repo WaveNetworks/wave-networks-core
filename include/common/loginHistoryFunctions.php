@@ -77,3 +77,41 @@ function check_reconsent_needed($user_id) {
     // one this user accepted. A minor edit published without it asks nobody again.
     return function_exists('wn_legal_pending') ? wn_legal_pending($uid) : [];
 }
+
+// ─── SIGN-IN THROTTLE (task #2980 item 1) ────────────────────────────────────
+// Every password / TOTP failure is a login_history row (an unknown email is user_id 0),
+// so the lockout needs no table of its own. Per account it stops guessing one person's
+// password or code; per IP it stops spraying many accounts from one address.
+if (!defined('WN_LOGIN_FAIL_WINDOW_MIN')) { define('WN_LOGIN_FAIL_WINDOW_MIN', 15); }
+if (!defined('WN_LOGIN_FAIL_MAX_USER'))   { define('WN_LOGIN_FAIL_MAX_USER', 10); }
+if (!defined('WN_LOGIN_FAIL_MAX_IP'))     { define('WN_LOGIN_FAIL_MAX_IP', 30); }
+/** TOTP codes one pending sign-in may try before it has to start again with the password. */
+if (!defined('WN_2FA_MAX_TRIES'))         { define('WN_2FA_MAX_TRIES', 5); }
+
+/** Pure: the refusal for these failure counts, or '' when the sign-in may go ahead. */
+function wn_login_throttle_decision($user_fails, $ip_fails) {
+    if ((int)$user_fails >= WN_LOGIN_FAIL_MAX_USER || (int)$ip_fails >= WN_LOGIN_FAIL_MAX_IP) {
+        return 'Too many failed sign-in attempts. Wait ' . WN_LOGIN_FAIL_WINDOW_MIN . ' minutes and try again.';
+    }
+    return '';
+}
+
+/** Why this sign-in is refused right now ('' = go ahead). $user_id 0 = unknown email: IP only. */
+function wn_login_throttle_refusal($user_id) {
+    $win  = (int) WN_LOGIN_FAIL_WINDOW_MIN;
+    $uid  = (int) $user_id;
+    $ip   = sanitize($_SERVER['REMOTE_ADDR'] ?? '', SQL);
+    $user_fails = 0;
+    if ($uid > 0) {
+        $r = db_fetch(db_query("SELECT COUNT(*) AS n FROM login_history WHERE user_id = '$uid' AND status = 'failed'
+                                AND created > (NOW() - INTERVAL $win MINUTE)"));
+        $user_fails = (int)($r['n'] ?? 0);
+    }
+    $ip_fails = 0;
+    if ($ip !== '') {
+        $r = db_fetch(db_query("SELECT COUNT(*) AS n FROM login_history WHERE ip_address = '$ip' AND status = 'failed'
+                                AND created > (NOW() - INTERVAL $win MINUTE)"));
+        $ip_fails = (int)($r['n'] ?? 0);
+    }
+    return wn_login_throttle_decision($user_fails, $ip_fails);
+}
