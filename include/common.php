@@ -48,6 +48,9 @@ if (php_sapi_name() !== 'cli') {
             exit;
         }
 
+        // Role flags come from the DB each request, not from sign-in time (task #2980 item 4).
+        if (function_exists('wn_refresh_session_privileges')) { wn_refresh_session_privileges(); }
+
         if (empty($_SESSION['user_id'])) {
             // Try auto-login via cookie. Note this validates the SAME credential a
             // device token is (an api_key row) — the only difference is transport.

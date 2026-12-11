@@ -36,6 +36,8 @@ if (function_exists('wn_device_token') && wn_device_token() !== '') {
 } else {
     init_session_storage();
     session_start();
+    // Role flags come from the DB each request, not from sign-in time (task #2980 item 4).
+    if (function_exists('wn_refresh_session_privileges')) { wn_refresh_session_privileges(); }
 }
 
 // 6b. Service API key authentication (Bearer token)

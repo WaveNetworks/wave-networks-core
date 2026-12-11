@@ -151,5 +151,14 @@ $ok(!wn_email_change_check_password(['password' => 'h'], ''), 'email change allo
 $la = $src('include/actions/loginActions/loginActions.php');
 $ok(strpos($block($la, 'confirmAccount'), 'wn_email_change_apply(') !== false, 'confirmAccount does not route ec. links to wn_email_change_apply');
 
+// ── 4. a demoted or deleted account loses its session privileges ─────────────
+require_once $root . '/include/common/sessionFunctions.php';
+$ok(wn_session_privileges_from_row(null) === null && wn_session_privileges_from_row([]) === null, 'a deleted account keeps its session');
+$pv = wn_session_privileges_from_row(['user_id' => 7, 'is_admin' => 0, 'is_owner' => 1, 'is_agent' => 1, 'is_manager' => 0, 'is_employee' => 1]);
+$ok(is_array($pv) && empty($pv['is_admin']) && empty($pv['is_owner']) && !empty($pv['is_employee']), 'session flags do not follow the DB row (or an agent keeps owner)');
+foreach (['include/common.php', 'include/common_api.php', 'include/common_auth.php'] as $f) {
+    $ok(strpos($src($f), 'wn_refresh_session_privileges()') !== false, "$f does not re-check role flags each request");
+}
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

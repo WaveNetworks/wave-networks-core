@@ -27,6 +27,53 @@ function has_role($role) {
 }
 
 /**
+ * The role flags a session should hold for this user row (task #2980 item 4), or null when
+ * the account is gone and the session must end. Pure, so the probe tests it without a DB.
+ */
+function wn_session_privileges_from_row($row) {
+    if (!is_array($row) || empty($row['user_id'])) { return null; }
+    return [
+        'email'       => $row['email'] ?? '',
+        'shard_id'    => $row['shard_id'] ?? null,
+        'is_admin'    => $row['is_admin'] ?? 0,
+        'is_owner'    => empty($row['is_agent']) ? ($row['is_owner'] ?? 0) : 0,  // an agent account is never owner (#2779)
+        'is_manager'  => $row['is_manager'] ?? 0,
+        'is_employee' => $row['is_employee'] ?? 0,
+    ];
+}
+
+/**
+ * Re-read the signed-in user's role flags from the DB on every request (task #2980 item 4).
+ * load_user_session() copies them into $_SESSION once at sign-in, so a demoted admin kept
+ * admin and a deleted account stayed signed in until the session expired. A missing row
+ * empties the session and drops the auto-login cookie; the caller's guard then sends the
+ * request to login. A DB error leaves the session as it is (no lock-out on a blip).
+ */
+function wn_refresh_session_privileges() {
+    $uid = (int) ($_SESSION['user_id'] ?? 0);
+    global $db;
+    if ($uid <= 0 || !($db instanceof PDO)) { return; }
+    try {
+        $st = $db->prepare("SELECT user_id, email, shard_id, is_admin, is_owner, is_agent, is_manager, is_employee FROM user WHERE user_id = ?");
+        $st->execute([$uid]);
+        $row = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Throwable $e) {
+        error_log('wn_refresh_session_privileges: ' . $e->getMessage());
+        return;
+    }
+    $p = wn_session_privileges_from_row($row);
+    if ($p === null) {
+        if (isset($_COOKIE['wn_auto_login'])) {
+            delete_api_key($_COOKIE['wn_auto_login']);
+            wn_set_auto_login_cookie('', time() - 3600);
+        }
+        $_SESSION = [];
+        return;
+    }
+    foreach ($p as $k => $v) { $_SESSION[$k] = $v; }
+}
+
+/**
  * Check if user is logged in.
  *
  * @return bool

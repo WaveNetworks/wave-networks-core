@@ -12,6 +12,7 @@ require_once __DIR__ . '/bootstrap.php';
 // 6. Session (start but NO guard — unauthenticated users need these pages)
 init_session_storage();
 session_start();
+if (function_exists('wn_refresh_session_privileges')) { wn_refresh_session_privileges(); }  // task #2980 item 4
 
 // 6b. Device tracking — identify all visitors via persistent cookie
 if (function_exists('get_or_create_device')) {
