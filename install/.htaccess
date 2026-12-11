@@ -1,4 +1,7 @@
-# Allow only index.php, deny everything else
+# The web installer (index.php) is denied outright: provisioning writes
+# config/config.php over SSH, and until config.php exists the installer would let
+# any visitor write one (task #2972). Manual install: delete this file, run the
+# installer, then put it back.
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>
@@ -6,16 +9,6 @@
     Order allow,deny
     Deny from all
 </IfModule>
-
-<Files "index.php">
-    <IfModule mod_authz_core.c>
-        Require all granted
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order allow,deny
-        Allow from all
-    </IfModule>
-</Files>
 
 # provision.php is the token-gated web provisioning endpoint (inert without the
 # per-deployment $provision_token). Allow it so the provisioning runner can reach it.
