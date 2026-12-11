@@ -249,7 +249,7 @@ function get_feedback_entries($filters = []) {
         $where[] = "f.change_request_id = '$crid'";
     }
     if (!empty($filters['search'])) {
-        $s = sanitize($filters['search'], SQL);
+        $s = sanitize(like_escape($filters['search']), SQL);
         $where[] = "(f.message LIKE '%$s%' OR f.page_url LIKE '%$s%')";
     }
     if (!empty($filters['date_from'])) {
@@ -631,7 +631,7 @@ function get_change_requests($filters = []) {
         $where[] = "cr.source_app = '$s'";
     }
     if (!empty($filters['search'])) {
-        $s = sanitize($filters['search'], SQL);
+        $s = sanitize(like_escape($filters['search']), SQL);
         $where[] = "(cr.title LIKE '%$s%' OR cr.description LIKE '%$s%')";
     }
 
@@ -774,7 +774,7 @@ function _notify_feedback_user($user_id, $category_slug, $title, $body, $opts = 
     if ($thread !== '' && function_exists('db_query_shard')) {
         prime_shard($shard_id);
         // Escape LIKE wildcards first, then quote for SQL (sanitize doubles the backslashes).
-        $like = sanitize(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], '"' . $thread . '"'), SQL);
+        $like = sanitize(like_escape('"' . $thread . '"'), SQL);
         $s_cat = sanitize($category_slug, SQL);
         $row = db_fetch(db_query_shard($shard_id, "SELECT notification_id FROM notification
             WHERE user_id = '$uid' AND category_slug = '$s_cat' AND body LIKE '%$like%'

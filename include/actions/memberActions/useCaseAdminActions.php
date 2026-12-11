@@ -34,7 +34,7 @@ if (($_POST['action'] ?? '') == 'getUseCases') {
         }
         if (!empty($_POST['search'])) {
             $where[]  = "(slug LIKE ? OR name LIKE ? OR description LIKE ?)";
-            $like     = '%' . $_POST['search'] . '%';
+            $like     = '%' . like_escape($_POST['search']) . '%';
             $args[]   = $like;
             $args[]   = $like;
             $args[]   = $like;

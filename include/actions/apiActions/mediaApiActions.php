@@ -21,13 +21,13 @@ if (($action ?? null) == 'apiListMedia') {
 
         $where = "WHERE 1=1";
         if (!empty($_POST['mime_prefix'])) {
-            $where .= " AND mime_type LIKE '" . sanitize($_POST['mime_prefix'], SQL) . "%'";
+            $where .= " AND mime_type LIKE '" . sanitize(like_escape($_POST['mime_prefix']), SQL) . "%'";
         }
         if (!empty($_POST['ext'])) {
             $where .= " AND ext = '" . sanitize($_POST['ext'], SQL) . "'";
         }
         if (!empty($_POST['search'])) {
-            $s = sanitize($_POST['search'], SQL);
+            $s = sanitize(like_escape($_POST['search']), SQL);
             $where .= " AND (title LIKE '%" . $s . "%' OR original_name LIKE '%" . $s . "%')";
         }
 

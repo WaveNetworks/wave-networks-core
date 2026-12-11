@@ -159,7 +159,7 @@ function get_stripe_transactions($filters = []) {
         $where[] = "t.created <= '$s 23:59:59'";
     }
     if (!empty($filters['search'])) {
-        $s = sanitize($filters['search'], SQL);
+        $s = sanitize(like_escape($filters['search']), SQL);
         $where[] = "(t.stripe_payment_id LIKE '%$s%' OR t.stripe_customer_id LIKE '%$s%'
                      OR t.description LIKE '%$s%' OR t.stripe_invoice_id LIKE '%$s%')";
     }

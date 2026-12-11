@@ -167,8 +167,8 @@ function get_error_logs_paginated($page = 1, $per_page = 50, $filters = []) {
     }
     if (!empty($filters['search'])) {
         $where .= ' AND (message LIKE :search OR file LIKE :search2)';
-        $params[':search'] = '%' . $filters['search'] . '%';
-        $params[':search2'] = '%' . $filters['search'] . '%';
+        $params[':search'] = '%' . like_escape($filters['search']) . '%';
+        $params[':search2'] = '%' . like_escape($filters['search']) . '%';
     }
     if (isset($filters['status'])) {
         if ($filters['status'] === 'resolved') {
@@ -436,8 +436,8 @@ function get_error_logs_grouped($group_by = 'ip', $filters = []) {
     }
     if (!empty($filters['search'])) {
         $where .= ' AND (message LIKE :search OR file LIKE :search2)';
-        $params[':search'] = '%' . $filters['search'] . '%';
-        $params[':search2'] = '%' . $filters['search'] . '%';
+        $params[':search'] = '%' . like_escape($filters['search']) . '%';
+        $params[':search2'] = '%' . like_escape($filters['search']) . '%';
     }
     if (isset($filters['status'])) {
         if ($filters['status'] === 'resolved') {
@@ -574,8 +574,8 @@ function get_error_logs_for_group($group_by, $group_key, $filters = []) {
     }
     if (!empty($filters['search'])) {
         $where .= ' AND (message LIKE :search OR file LIKE :search2)';
-        $params[':search'] = '%' . $filters['search'] . '%';
-        $params[':search2'] = '%' . $filters['search'] . '%';
+        $params[':search'] = '%' . like_escape($filters['search']) . '%';
+        $params[':search2'] = '%' . like_escape($filters['search']) . '%';
     }
     if (isset($filters['status'])) {
         if ($filters['status'] === 'resolved') {

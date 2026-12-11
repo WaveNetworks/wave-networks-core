@@ -133,7 +133,7 @@ if (($action ?? null) == 'listCronRuns') {
         $job   = trim((string) ($_POST['job'] ?? ''));
         $rows  = [];
         $r = $job !== ''
-            ? db_query_prepared("SELECT job, ran_at, result FROM cron_log WHERE job LIKE ? ORDER BY ran_at DESC LIMIT $limit", ['%' . $job . '%'])
+            ? db_query_prepared("SELECT job, ran_at, result FROM cron_log WHERE job LIKE ? ORDER BY ran_at DESC LIMIT $limit", ['%' . like_escape($job) . '%'])
             : db_query("SELECT job, ran_at, result FROM cron_log ORDER BY ran_at DESC LIMIT $limit");
         while ($r && ($row = db_fetch($r))) { $rows[] = $row; }
         $data['items'] = $rows;

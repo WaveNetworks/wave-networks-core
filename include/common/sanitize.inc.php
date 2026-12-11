@@ -33,6 +33,19 @@ function sanitize($val, $type = SQL) {
 }
 
 /**
+ * Escape LIKE wildcards (% _ and the escape char \) in a user search term, so a
+ * search for "%" or "_" matches only that character. Use as '%' . like_escape($q) . '%'.
+ * With sanitize() interpolation, escape FIRST: sanitize(like_escape($q), SQL) — sanitize
+ * then doubles the backslashes for the string literal. MySQL's default LIKE escape is
+ * backslash, and every connection strips NO_BACKSLASH_ESCAPES (bootstrap.php).
+ */
+if (!function_exists('like_escape')) {
+    function like_escape($s) {
+        return addcslashes((string) $s, '%_\\');
+    }
+}
+
+/**
  * Sanitize an entire array (e.g. $_POST).
  *
  * @param array  $arr

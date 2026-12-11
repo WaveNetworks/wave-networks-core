@@ -95,7 +95,7 @@ if (($_POST['action'] ?? '') == 'listMediaForLink') {
         if (function_exists('ensure_media_table')) { ensure_media_table(); }
         $where = "WHERE mime_type LIKE 'image/%' OR mime_type = 'video/mp4'";
         if (!empty($_POST['search'])) {
-            $s = sanitize($_POST['search'], SQL);
+            $s = sanitize(like_escape($_POST['search']), SQL);
             $where .= " AND (title LIKE '%$s%' OR original_name LIKE '%$s%')";
         }
         $r = db_query("SELECT asset_id, filename, original_name, title, mime_type, ext

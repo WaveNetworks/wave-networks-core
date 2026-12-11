@@ -62,7 +62,7 @@ function get_users_paginated($page = 1, $per_page = 20, $search = '', $sort = 'u
 
     $where = '';
     if ($search) {
-        $search = sanitize($search, SQL);
+        $search = sanitize(like_escape($search), SQL);
         $where = "WHERE email LIKE '%$search%'";
     }
 
