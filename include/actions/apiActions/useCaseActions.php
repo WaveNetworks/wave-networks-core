@@ -70,7 +70,8 @@ if (($action ?? null) == 'apiAdminGrantSelfScopes') {
     $bootstrap_allow = ['actions:read', 'tests:write'];
     foreach ($req as $s) {
         if (!in_array($s, $bootstrap_allow, true)) {
-            $errs[] = "scope '$s' is not in the bootstrap allowlist (" .
+            // Never echo request input into a message (task #2979: it reached toasts as HTML).
+            $errs[] = "a requested scope is not in the bootstrap allowlist (" .
                       implode(', ', $bootstrap_allow) . ")";
         }
     }
