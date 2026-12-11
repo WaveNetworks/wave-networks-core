@@ -46,6 +46,11 @@ function wn_is_owner_session(): bool {
     return wn_session_gate_decision(wn_session_gate_context(), 'owner');
 }
 
+/** The owner or an agent account: only an owner session may edit or delete it (task #2980). */
+function wn_protected_account($user): bool {
+    return is_array($user) && (!empty($user['is_owner']) || !empty($user['is_agent']));
+}
+
 function wn_is_human_session(): bool {
     return wn_session_gate_decision(wn_session_gate_context(), 'human');
 }

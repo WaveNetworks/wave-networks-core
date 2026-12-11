@@ -33,6 +33,8 @@ if (($action ?? null) == 'changeOwnPassword') {
         $hashed = hash_password($new_password);
         $s_hashed = sanitize($hashed, SQL);
         db_query("UPDATE user SET password = '$s_hashed' WHERE user_id = '$user_id'");
+        // Task #2980: other devices' remember-me cookies and tokens die with the old password.
+        wn_revoke_user_tokens($user_id, (int) ($_SESSION['device_id'] ?? 0));
         $_SESSION['success'] = 'Password updated successfully.';
     } else {
         $_SESSION['error'] = implode('<br>', $errs);

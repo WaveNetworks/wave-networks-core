@@ -81,6 +81,12 @@ jobs:
         run: php scripts/stored-secrets-probe.php
         working-directory: admin
 
+      # Task #2980 items 2, 3, 5: owner/agent accounts changed only by the owner, tokens revoked on
+      # every password change/reset + idle expiry + Secure wn_auto_login, no self-granted scopes.
+      - name: Check auth hardening
+        run: php scripts/auth-hardening-probe.php
+        working-directory: admin
+
       # Service keys from the environment / p3sig sealed cache (include/common/runtimeSecretFunctions.php):
       # opt-in, env > cache > config.php, never DB credentials / $app_secret / $hiddenhash, and a
       # signed refresh against a mock p3sig. DB-free.

@@ -77,6 +77,13 @@ if (($action ?? null) == 'apiAdminGrantSelfScopes') {
     }
     if (empty($req))             $errs[] = 'scopes is required.';
     if (empty($_SERVICE_API_KEY)) $errs[] = 'No service key on request.';
+    // Task #2980: a plain service key must not raise its own scopes (tests:write can set the
+    // test account's password). Only the provisioning runner's admin key bootstraps here;
+    // anything else uses scripts/add_scopes_to_service_key.php over SSH.
+    $grant_scopes = json_decode($_SERVICE_API_KEY['scopes'] ?? '[]', true);
+    if (!empty($_SERVICE_API_KEY) && !in_array('provisioning:admin', is_array($grant_scopes) ? $grant_scopes : [], true)) {
+        $errs[] = 'apiAdminGrantSelfScopes needs a key holding provisioning:admin.';
+    }
 
     if (empty($errs)) {
         $key_id   = (int)$_SERVICE_API_KEY['service_key_id'];
@@ -136,6 +143,7 @@ if (($action ?? null) == 'apiAdminSetTestUserPassword') {
                      WHERE user_id = ? AND is_test_account = 1",
                     [$hashed, (int)$row['user_id']]
                 );
+                wn_revoke_user_tokens((int)$row['user_id']);   // task #2980
                 $data['user_id']  = (int)$row['user_id'];
                 $data['email']    = $row['email'];
                 $data['shard_id'] = $row['shard_id'];

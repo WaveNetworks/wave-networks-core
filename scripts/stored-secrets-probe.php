@@ -192,7 +192,7 @@ $ok($u && (int) $u['user_id'] === 1, 'validate_api_key() does not accept a fresh
 $ok($u && !array_key_exists('api_key', $u), 'validate_api_key() hands the stored key value back to the caller');
 $ok(validate_api_key($stored) === false, 'validate_api_key() accepts the stored HASH as a key (hash is a credential)');
 $ok(validate_api_key('') === false && validate_api_key('nope') === false, 'validate_api_key() accepts an empty/unknown key');
-$pdo->exec("INSERT INTO api_key (device_id, user_id, api_key, key_born, remember_me) VALUES (8, 1, 'legacy-raw-key', '2026-10-01', 'yes')");
+$pdo->exec("INSERT INTO api_key (device_id, user_id, api_key, key_born, remember_me) VALUES (8, 1, 'legacy-raw-key', '" . gmdate('Y-m-d') . "', 'yes')");
 $ok((bool) validate_api_key('legacy-raw-key'), 'a legacy raw api_key row stops working during rollout');
 delete_api_key($key);
 $ok((int) $pdo->query("SELECT COUNT(*) FROM api_key WHERE device_id = 7")->fetchColumn() === 0, 'delete_api_key() does not delete a hashed key');

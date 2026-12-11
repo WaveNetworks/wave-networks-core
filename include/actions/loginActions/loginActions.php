@@ -86,7 +86,7 @@ if (($action ?? null) == 'login') {
                 $device_id = register_device($cookie_id, $user['user_id']);
             }
             $api_key = create_api_key($user['user_id'], $device_id, 'yes');
-            setcookie('wn_auto_login', $api_key, time() + (86400 * 30), '/', '', false, true);
+            wn_set_auto_login_cookie($api_key, time() + (86400 * 30));
         }
 
         // Check if user needs to re-consent to updated policies
@@ -232,7 +232,10 @@ if (($action ?? null) == 'resetPassword') {
     if (count($errs) <= 0) {
         $hashed = hash_password($password);
         db_query("UPDATE user SET password = '$hashed' WHERE user_id = '{$forgot['user_id']}'");
-        db_query("UPDATE forgot SET used = 1 WHERE forgot_id = '{$forgot['forgot_id']}'");
+        // Task #2980: this reset spends EVERY outstanding reset link for the account, and signs
+        // out every remember-me cookie and device token (whoever held them, the password changed).
+        db_query("UPDATE forgot SET used = 1 WHERE user_id = '" . (int) $forgot['user_id'] . "'");
+        wn_revoke_user_tokens((int) $forgot['user_id']);
 
         $_SESSION['success'] = 'Password reset successfully. You can now log in.';
         header('Location: login.php');

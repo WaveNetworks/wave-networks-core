@@ -92,7 +92,7 @@ function logout() {
     // Delete API key if cookie exists
     if (isset($_COOKIE['wn_auto_login'])) {
         delete_api_key($_COOKIE['wn_auto_login']);
-        setcookie('wn_auto_login', '', time() - 3600, '/', '', false, true);
+        wn_set_auto_login_cookie('', time() - 3600);
     }
 
     session_unset();

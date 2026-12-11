@@ -58,7 +58,7 @@ if (php_sapi_name() !== 'cli') {
                     load_user_session($user);
                     $auto_logged = true;
                 } else {
-                    setcookie('wn_auto_login', '', time() - 3600, '/', '', false, true);
+                    wn_set_auto_login_cookie('', time() - 3600);
                 }
             }
 

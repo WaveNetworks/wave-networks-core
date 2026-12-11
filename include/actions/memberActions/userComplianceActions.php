@@ -22,11 +22,15 @@ if (($action ?? null) == 'adminResetPassword') {
     if (count($errs) <= 0) {
         $user = get_user($user_id);
         if (!$user) { $errs['user_id'] = 'User not found.'; }
+        elseif (wn_protected_account($user) && !wn_is_owner_session()) {
+            $errs['auth'] = 'Only the owner can change this account.';   // task #2980
+        }
     }
 
     if (count($errs) <= 0) {
         $hashed = hash_password($new_password);
         $r = db_query("UPDATE user SET password = '" . sanitize($hashed, SQL) . "' WHERE user_id = '$user_id'");
+        if ($r) { wn_revoke_user_tokens($user_id); }   // task #2980: tokens never outlive a password
 
         if ($r) {
             // Send notification email if requested

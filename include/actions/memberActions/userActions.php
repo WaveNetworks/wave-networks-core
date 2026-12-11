@@ -81,6 +81,10 @@ if (($action ?? null) == 'editUser') {
     if (count($errs) <= 0) {
         $user = get_user($user_id);
         if (!$user) { $errs['user_id'] = 'User not found.'; }
+        // Task #2980 (#2779 rule): the owner and agent accounts are changed only by the owner.
+        elseif (wn_protected_account($user) && !wn_is_owner_session()) {
+            $errs['auth'] = 'Only the owner can change this account.';
+        }
     }
 
     if (count($errs) <= 0) {
@@ -102,6 +106,10 @@ if (($action ?? null) == 'editUser') {
 
         $sql .= " WHERE user_id = '$user_id'";
         $r = db_query($sql);
+
+        if ($r && $new_password && valid_password($new_password)) {
+            wn_revoke_user_tokens($user_id);   // task #2980: tokens never outlive a password
+        }
 
         if ($r) {
             // Update profile on shard
@@ -188,6 +196,9 @@ if (($action ?? null) == 'deleteUser') {
     if (count($errs) <= 0) {
         $user = get_user($user_id);
         if (!$user) { $errs['user_id'] = 'User not found.'; }
+        elseif (wn_protected_account($user) && !wn_is_owner_session()) {
+            $errs['auth'] = 'Only the owner can delete this account.';   // task #2980
+        }
     }
 
     if (count($errs) <= 0) {
