@@ -17,7 +17,7 @@ if (($action ?? null) == 'acceptReconsent') {
         }
 
         unset($_SESSION['reconsent_needed']);
-        $_SESSION['success'] = 'Thanks, you're all set.';
+        $_SESSION['success'] = 'Thanks, you are all set.';
         header('Location: ' . (function_exists('get_post_login_home') ? get_post_login_home() : '../app/'));
         exit;
     } else {
