@@ -46,7 +46,7 @@ foreach ($rii as $f) {
 ksort($files);
 
 /* ---- 1. Every connection sets the session zone ---------------------------- */
-$conns = 0; $unset = [];
+$conns = 0; $unset = []; $nostrip = [];
 foreach ($files as $rel => $lines) {
     foreach ($lines as $i => $line) {
         if (strpos($line, 'new PDO(') === false) continue;
@@ -57,12 +57,17 @@ foreach ($files as $rel => $lines) {
         // The statement may span a few lines; look at the whole call.
         $window = implode("\n", array_slice($lines, $i, 12));
         $window = substr($window, 0, strpos($window, ');') !== false ? strpos($window, ');') + 2 : strlen($window));
-        if (strpos($window, 'MYSQL_ATTR_INIT_COMMAND') !== false && preg_match('~time_zone\s*=\s*.\+00:00~', $window)) continue;
-        if (strpos($window, 'wn_clock_pdo_options(') !== false) continue;
+        if (strpos($window, 'wn_clock_pdo_options(') !== false || strpos($window, 'WN_PDO_INIT_COMMAND') !== false) continue;
+        if (strpos($window, 'MYSQL_ATTR_INIT_COMMAND') !== false && preg_match('~time_zone\s*=\s*.\+00:00~', $window)) {
+            // sanitize() is addslashes: the same init command must strip NO_BACKSLASH_ESCAPES (task #2975).
+            if (strpos($window, 'NO_BACKSLASH_ESCAPES') === false) $nostrip[] = "$rel:" . ($i + 1);
+            continue;
+        }
         $unset[] = "$rel:" . ($i + 1);
     }
 }
-if ($unset) bad('a connection is opened without putting it on UTC (add PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = \'+00:00\'", or wn_clock_pdo_options()): ' . implode(', ', $unset));
+if ($nostrip) bad('a connection is opened without stripping NO_BACKSLASH_ESCAPES (use WN_PDO_INIT_COMMAND / wn_clock_pdo_options()): ' . implode(', ', $nostrip));
+if ($unset) bad('a connection is opened without putting it on UTC (add PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = \'+00:00\'", or WN_PDO_INIT_COMMAND / wn_clock_pdo_options()): ' . implode(', ', $unset));
 else ok("all $conns database connections are opened on UTC");
 
 /* ---- 2. The bootstraps put PHP on UTC ------------------------------------- */

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/clockFunctions.php';   // WN_PDO_INIT_COMMAND: UTC + NO_BACKSLASH_ESCAPES strip
 require_once __DIR__ . '/secretFunctions.php';
 /**
  * migrationSyncFunctions.php
@@ -75,7 +76,7 @@ function connect_external_db($source) {
         $dsn = "mysql:host={$source['db_host']};port={$source['db_port']};dbname={$source['db_name']};charset=utf8mb4";
         // Someone else's database: read it in UTC so imported datetimes mean one thing here.
         $pdo = new PDO($dsn, $source['db_user'], $password,
-            [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);
+            [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         return $pdo;
     } catch (PDOException $e) {

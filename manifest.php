@@ -21,10 +21,11 @@ if (file_exists($configFile)) {
 include_once __DIR__ . '/include/common/runtimeSecretFunctions.php';
 wn_apply_runtime_secrets();
 
-// Connect
+// Connect (WN_PDO_INIT_COMMAND: UTC + NO_BACKSLASH_ESCAPES strip)
+include_once __DIR__ . '/include/common/clockFunctions.php';
 try {
     $db = new PDO("mysql:host=$dbHostSpec;dbname=$dbInstance;charset=utf8mb4", $dbUserName, $dbPassword,
-        [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);   // one clock: UTC
+        [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);   // one clock: UTC
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
     echo json_encode(['name' => 'Admin']);

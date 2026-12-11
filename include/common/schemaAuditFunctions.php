@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/clockFunctions.php';   // WN_PDO_INIT_COMMAND: UTC + NO_BACKSLASH_ESCAPES strip
 /**
  * schemaAuditFunctions.php — compare every database's LIVE schema against the
  * schema its migration files say it should have. STRICTLY READ-ONLY.
@@ -1133,7 +1134,7 @@ function schema_audit_run($only = '', $include_info = true) {
                     $c['user'], $c['pass'],
                     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5,
                      // one clock: UTC
-                     PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);
+                     PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);
             }
             $live = schema_audit_read_live($pdo);
         } catch (Throwable $e) {

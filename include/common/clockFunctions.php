@@ -46,7 +46,7 @@ if (!function_exists('wn_clock_init_pdo')) {
     function wn_clock_init_pdo($pdo) {
         if (!($pdo instanceof PDO)) { return false; }
         try {
-            $pdo->exec("SET time_zone = '" . WN_CLOCK_SQL_OFFSET . "'");
+            $pdo->exec(WN_PDO_INIT_COMMAND);
             return true;
         } catch (Throwable $e) {
             error_log('wn_clock_init_pdo: ' . $e->getMessage());
@@ -55,13 +55,41 @@ if (!function_exists('wn_clock_init_pdo')) {
     }
 }
 
+// sanitize() is addslashes: it is only safe while NO_BACKSLASH_ESCAPES is off, so every
+// connection strips it from sql_mode (2026-12-11 audit, task #2975). The ONE init command for
+// every MySQL connection the stack opens: UTC + that strip. Use wn_clock_pdo_options() (or
+// wn_pdo_connect()) rather than copying the string; bootstrap.php inlines it only because it
+// connects before the helpers are loaded.
+if (!defined('WN_PDO_INIT_COMMAND')) {
+    define('WN_PDO_INIT_COMMAND', "SET time_zone = '" . WN_CLOCK_SQL_OFFSET . "', "
+        . "sql_mode = TRIM(BOTH ',' FROM REPLACE(CONCAT(',', @@SESSION.sql_mode, ','), ',NO_BACKSLASH_ESCAPES,', ','))");
+}
+
 if (!function_exists('wn_clock_pdo_options')) {
-    /** PDO options that set the zone as part of connecting (for connections opened elsewhere). */
+    /**
+     * PDO options that put a connection on the stack's terms as part of connecting: UTC session
+     * zone and NO_BACKSLASH_ESCAPES stripped from sql_mode. Pass your other options through it.
+     */
     function wn_clock_pdo_options(array $options = []) {
         if (defined('PDO::MYSQL_ATTR_INIT_COMMAND')) {
-            $options[PDO::MYSQL_ATTR_INIT_COMMAND] = "SET time_zone = '" . WN_CLOCK_SQL_OFFSET . "'";
+            $options[PDO::MYSQL_ATTR_INIT_COMMAND] = WN_PDO_INIT_COMMAND;
         }
         return $options;
+    }
+}
+
+if (!function_exists('wn_pdo_connect')) {
+    /**
+     * Open a MySQL connection the way every connection in the stack must be opened:
+     * charset utf8mb4 in the DSN (added when missing), UTC, NO_BACKSLASH_ESCAPES stripped,
+     * exceptions on. $options are merged on top (ATTR_TIMEOUT, ATTR_PERSISTENT, ...).
+     */
+    function wn_pdo_connect($dsn, $user, $pass, array $options = []) {
+        if (stripos($dsn, 'mysql:') === 0 && stripos($dsn, 'charset=') === false) {
+            $dsn = rtrim($dsn, ';') . ';charset=utf8mb4';
+        }
+        $options += [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+        return new PDO($dsn, $user, $pass, wn_clock_pdo_options($options));
     }
 }
 

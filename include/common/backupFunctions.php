@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/clockFunctions.php';   // WN_PDO_INIT_COMMAND: UTC + NO_BACKSLASH_ESCAPES strip
 /**
  * backupFunctions.php — encrypted backups the host can write but never read.
  *
@@ -269,7 +270,7 @@ function wn_backup_dump_db(array &$w, array $conn) {
     $pdo = wn_backup_retry(function () use ($conn) {
         return new PDO("mysql:host={$conn['host']};dbname={$conn['name']};charset=utf8mb4", $conn['user'], $conn['pass'], [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10,
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'",
+            PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND,
         ]);
     }, (string) $conn['name']);
     $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');

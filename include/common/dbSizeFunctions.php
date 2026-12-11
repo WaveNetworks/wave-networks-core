@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/clockFunctions.php';   // WN_PDO_INIT_COMMAND: UTC + NO_BACKSLASH_ESCAPES strip
 /**
  * dbSizeFunctions.php
  * Shard / database size monitoring.
@@ -200,7 +201,7 @@ function db_size_measure_one($schema, $conn) {
                 "mysql:host={$conn['host']};dbname={$conn['name']};charset=utf8mb4",
                 $conn['user'], $conn['pass'],
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5,
-                 PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]   // one clock: UTC
+                 PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]   // one clock: UTC
             );
             $st = $pdo->prepare($sql);
             $st->execute([$schema]);
@@ -235,7 +236,7 @@ function db_size_tables_one($schema, $conn, $limit = 15, $count_table = '') {
                 "mysql:host={$conn['host']};dbname={$conn['name']};charset=utf8mb4",
                 $conn['user'], $conn['pass'],
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5,
-                 PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]   // one clock: UTC
+                 PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]   // one clock: UTC
             );
         }
         $st = $pdo->prepare(

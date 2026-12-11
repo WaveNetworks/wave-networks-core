@@ -31,6 +31,9 @@ if (!empty($missingExts)) {
     exit;
 }
 
+// Every connection: utf8mb4, UTC, NO_BACKSLASH_ESCAPES stripped (WN_PDO_INIT_COMMAND).
+require_once __DIR__ . '/../include/common/clockFunctions.php';
+
 // ─── Prevent running if config already exists AND install is complete ────────
 $configPath = __DIR__ . '/../config/config.php';
 if (file_exists($configPath)) {
@@ -39,7 +42,7 @@ if (file_exists($configPath)) {
     try {
         include $configPath;
         $checkPdo = new PDO("mysql:host=$dbHostSpec;dbname=$dbInstance;charset=utf8mb4", $dbUserName, $dbPassword,
-        [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);   // one clock: UTC
+        [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);   // one clock: UTC
         $checkPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $tables = $checkPdo->query("SHOW TABLES LIKE 'user'")->fetchAll();
         if (!empty($tables)) {
@@ -108,7 +111,7 @@ if ($step === 'user' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['a
 
             // Connect to main DB
             $pdo = new PDO("mysql:host=$dbHostSpec;dbname=$dbInstance;charset=utf8mb4", $dbUserName, $dbPassword,
-        [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);   // one clock: UTC
+        [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);   // one clock: UTC
             $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
             // Check if user table exists (migrations may not have run yet)
@@ -146,7 +149,7 @@ if ($step === 'user' && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['a
                         $shardPdo = new PDO(
                             "mysql:host={$shard1['host']};dbname={$shard1['name']};charset=utf8mb4",
                             $shard1['user'], $shard1['pass'],
-                            [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]   // one clock: UTC
+                            [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]   // one clock: UTC
                         );
                         $shardPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
@@ -223,7 +226,7 @@ if ($step === 'config' && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST
     if (empty($errors)) {
         try {
             $pdo = new PDO("mysql:host=$dbHost;dbname=$dbName;charset=utf8mb4", $dbUser, $dbPass,
-        [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);   // one clock: UTC
+        [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);   // one clock: UTC
             $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $pdo = null;
         } catch (PDOException $e) {
@@ -235,7 +238,7 @@ if ($step === 'config' && $_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST
             $sPass = $shard['pass'] !== '' ? $shard['pass'] : $dbPass;
             try {
                 $pdo = new PDO("mysql:host={$shard['host']};dbname={$shard['name']};charset=utf8mb4", $sUser, $sPass,
-        [PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"]);   // one clock: UTC
+        [PDO::MYSQL_ATTR_INIT_COMMAND => WN_PDO_INIT_COMMAND]);   // one clock: UTC
                 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
                 $pdo = null;
             } catch (PDOException $e) {
