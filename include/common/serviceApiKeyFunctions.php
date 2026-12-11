@@ -128,6 +128,8 @@ function monitor_key_scopes() {
         'system:read',
         'email:admin',
         'branding:admin',
+        // nokemo hands sub-admin DBs to the app (shardAdd + migrate, nokemo task #2962)
+        'shards:admin',
     ];
     return array_values(array_unique(array_merge($core, child_monitor_key_scopes())));
 }
