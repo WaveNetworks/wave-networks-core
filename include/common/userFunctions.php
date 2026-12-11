@@ -83,6 +83,7 @@ function get_users_paginated($page = 1, $per_page = 20, $search = '', $sort = 'u
  * @param array $user Main DB user row
  */
 function load_user_session($user) {
+    wn_session_regenerate();  // sign-in = new id (task #2979)
     $_SESSION['user_id']     = $user['user_id'];
     $_SESSION['email']       = $user['email'];
     $_SESSION['shard_id']    = $user['shard_id'];

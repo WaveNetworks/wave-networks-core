@@ -132,7 +132,7 @@ function send_email($to_email, $to_name, $subject, $body, $alt_body = '') {
  */
 function send_confirmation_email($email, $confirm_hash) {
     $base_url = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/');
-    $link = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST']
+    $link = wn_public_origin()
           . $base_url . '/auth/confirm.php?hash=' . urlencode($confirm_hash);
 
     $body = '<h2>Confirm Your Account</h2>'
@@ -157,7 +157,7 @@ function send_confirmation_email($email, $confirm_hash) {
  */
 function send_reset_email($email, $reset_token) {
     $base_url = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/');
-    $link = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST']
+    $link = wn_public_origin()
           . $base_url . '/auth/reset.php?token=' . urlencode($reset_token);
 
     $body = '<h2>Password Reset</h2>'

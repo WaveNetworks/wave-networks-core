@@ -214,5 +214,5 @@ function wn_2fa_email_review_url($absolute) {
     foreach (explode('/', $path) as $seg) {
         if ($seg === '..') { array_pop($out); } elseif ($seg !== '.') { $out[] = $seg; }
     }
-    return (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . implode('/', $out);
+    return wn_public_origin() . implode('/', $out);
 }

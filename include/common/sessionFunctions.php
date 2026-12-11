@@ -61,14 +61,16 @@ function get_display_name() {
 function init_session_storage() {
     global $files_location;
 
-    if (empty($files_location)) { return; }
-
     // session.save_path cannot be changed once a session is active. This
     // happens when a CLI/cron process bootstraps twice (e.g. cron.php loads
     // common_readonly.php → session_start(), then a job includes common.php
     // which calls init_session_storage() again). Bail quietly instead of
     // emitting a "Session save path cannot be changed" warning.
     if (session_status() === PHP_SESSION_ACTIVE) { return; }
+
+    wn_harden_session_cookie();
+
+    if (empty($files_location)) { return; }
 
     $sessionDir = rtrim($files_location, '/') . '/sessions';
 
@@ -142,4 +144,80 @@ function get_post_login_home($fallback = '../app/') {
         if ($is_home($slug)) return $cached = '../../' . $slug . '/app/';
     }
     return $cached = $fallback;
+}
+
+/**
+ * Session cookie flags (task #2979 pattern 1a). Called by init_session_storage(), which
+ * every bootstrap runs right before session_start().
+ *  - HttpOnly: page script (a toast XSS, say) cannot read the session id.
+ *  - SameSite=Lax: a cross-site POST (an attacker page auto-submitting action=editUser)
+ *    arrives WITHOUT the session, so it runs logged out. Top-level GET links still carry it.
+ *    SAML ACS is a cross-site POST by design: it only WRITES the session (auth/saml_callback.php),
+ *    and the Set-Cookie on that response is accepted, so sign-in still lands.
+ *  - Secure whenever this request is https (http-only hosts keep working).
+ *  - use_strict_mode: an id the server never issued is refused (session fixation).
+ */
+function wn_harden_session_cookie() {
+    if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) { return; }
+    $p = session_get_cookie_params();
+    $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
+    @ini_set('session.use_strict_mode', '1');
+    @ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params([
+        'lifetime' => $p['lifetime'],
+        'path'     => $p['path'] ?: '/',
+        'domain'   => $p['domain'],
+        'secure'   => $https,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/**
+ * New session id on sign-in and on any privilege change, so an id planted or read
+ * before the change is worthless after it (task #2979 pattern 1a).
+ */
+function wn_session_regenerate() {
+    if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+        @session_regenerate_id(true);
+    }
+}
+
+/**
+ * scheme://host for links that leave this request — emailed reset / confirm / sign-in links
+ * and the approve-sign-in QR (task #2979 pattern 4). Never the raw Host header: a forged
+ * `Host: evil.tld` on forgotPassword would otherwise mail the victim a live token pointing
+ * at the attacker.
+ *   1. $canonical_base_url in config.php (or env CANONICAL_BASE_URL), e.g. 'https://foo.com'
+ *      — only its scheme + host[:port] are used; the app path still comes from the script.
+ *   2. else the request host, only if it is in $allowed_hosts (config) when that is set.
+ *   3. else the request host if it is a plain hostname[:port]; logged once per request so
+ *      an app without (1) shows up in its error log.
+ * Returns '' when nothing safe is available (callers then send no link host at all).
+ */
+function wn_public_origin() {
+    global $canonical_base_url, $allowed_hosts;
+    $canon = !empty($canonical_base_url) ? (string)$canonical_base_url : (string)(getenv('CANONICAL_BASE_URL') ?: '');
+    if ($canon !== '') {
+        $u = parse_url($canon);
+        if (!empty($u['host'])) {
+            $scheme = (isset($u['scheme']) && strtolower($u['scheme']) === 'http') ? 'http' : 'https';
+            return $scheme . '://' . strtolower($u['host']) . (!empty($u['port']) ? ':' . (int)$u['port'] : '');
+        }
+    }
+    $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+    if (!preg_match('/^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?(:\d{1,5})?$/', $host)) { return ''; }
+    if (!empty($allowed_hosts) && is_array($allowed_hosts)) {
+        $bare = preg_replace('/:\d+$/', '', $host);
+        $ok = false;
+        foreach ($allowed_hosts as $h) {
+            if (strtolower((string)$h) === $host || strtolower((string)$h) === $bare) { $ok = true; break; }
+        }
+        if (!$ok) { return ''; }
+    } else {
+        static $warned = false;
+        if (!$warned) { $warned = true; error_log('wn_public_origin: $canonical_base_url not set; emailed links use the request host'); }
+    }
+    $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
+    return ($https ? 'https' : 'http') . '://' . $host;
 }

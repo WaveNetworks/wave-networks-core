@@ -27,7 +27,7 @@ function wn_login_approve_enabled() {
 /** The universal link the QR carries; the app's deep-link router opens it on the approve screen. */
 function wn_login_approve_link($token) {
     $base = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/auth/x.php')), '/');
-    return 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . $base . '/app/?page=webapprove&t=' . rawurlencode($token);
+    return wn_public_origin() . $base . '/app/?page=webapprove&t=' . rawurlencode($token);
 }
 
 /** The browser's current request (by its cookie nonce), or null. */

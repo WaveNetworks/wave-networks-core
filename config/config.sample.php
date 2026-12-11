@@ -81,6 +81,10 @@ $vapid_private_key = '';
 // All unset by default; the app works without them.
 // The account automated tests sign in as (is_test_account = 1).
 // $test_account_email = 'test@temporarydemo.com';
+// Canonical public origin for emailed links (reset, confirm, sign-in code, approve QR).
+// Set it: without it the request Host header is used, which a forged request controls (#2979).
+// $canonical_base_url = 'https://example.com';
+// $allowed_hosts = ['example.com', 'www.example.com'];
 // Where the in-app "What's new" entries come from (an API that answers changelogPublicFeed).
 // $whats_new_feed_url = 'https://your-control-plane.example.com/api/index.php';
 // Extra error-log URL patterns cron auto-resolves as noise (SQL LIKE patterns).

@@ -110,7 +110,7 @@ function wn_login_code_send_email($email, $code) {
     $b        = function_exists('get_branding') ? get_branding() : [];
     $site     = $b['site_name'] ?? 'your account';
     $base     = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/auth/x.php')), '/');
-    $link     = (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '')
+    $link     = wn_public_origin()
               . $base . '/auth/code.php?e=' . rawurlencode($email) . '&c=' . $code;
     $browser  = function_exists('parse_browser_name') ? parse_browser_name($_SERVER['HTTP_USER_AGENT'] ?? '') : '';
     $who      = trim(($browser && $browser !== 'Other' ? $browser . ' ' : 'a browser ') . 'at IP address ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
