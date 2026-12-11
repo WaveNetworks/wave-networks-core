@@ -120,5 +120,22 @@ $ok(strpos($src('include/common_api.php'), 'wn_csrf_guard(true)') !== false, 'co
 $e2 = $block($src('include/actions/memberActions/twoFactorActions.php'), 'enable2FA');
 $ok($e2 !== '' && strpos($e2, "REQUEST_METHOD") !== false && strpos($e2, 'totp_enabled') !== false, 'enable2FA accepts a GET or overwrites a live 2FA secret');
 
+// These two files test $_POST['action'] directly, so cut from the name to the next `if (`.
+$postBlock = function ($code, $name) {
+    $i = strpos($code, "== '$name' &&");
+    if ($i === false) { return ''; }
+    $j = strpos($code, "\nif (", $i + 1);
+    return substr($code, $i, $j === false ? null : $j - $i);
+};
+$la = $postBlock($src('include/actions/memberActions/loginApproveActions.php'), 'loginApproveDecide');
+$ok($la !== '' && strpos($la, 'wn_request_is_device_token()') !== false, 'loginApproveDecide accepts a browser session (must be the device token)');
+$tp = $postBlock($src('include/actions/memberActions/twofaPushApproveActions.php'), 'twofaPushDecide');
+$ok($tp !== '' && strpos($tp, 'wn_request_is_device_token()') !== false, 'twofaPushDecide approves from a browser session when no device key is bound');
+require_once $root . '/include/common/mobileAuthFunctions.php';
+$_SESSION = ['auth_method' => 'device_token'];
+$ok(wn_request_is_device_token(), 'wn_request_is_device_token wrong for a sessionless device-token request');
+$_SESSION = [];
+$ok(!wn_request_is_device_token(), 'wn_request_is_device_token true with no device token');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

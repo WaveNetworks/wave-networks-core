@@ -83,6 +83,18 @@ function wn_authenticate_device_token() {
 }
 
 /**
+ * Did THIS request authenticate with the phone app's device token (task #2979)?
+ *
+ * Phone-only decisions (approve a web sign-in, approve a 2FA push) need this, not just a
+ * signed-in session: a browser cookie session can be ridden by a cross-site page, a device
+ * token cannot. The token path never starts a PHP session, so a persisted cookie session
+ * can never carry auth_method = device_token into a later request.
+ */
+function wn_request_is_device_token() {
+    return ($_SESSION['auth_method'] ?? '') === 'device_token' && session_status() !== PHP_SESSION_ACTIVE;
+}
+
+/**
  * Origins a bundled client can legitimately call from.
  *
  * `null` is not a mistake: a page loaded from file:// sends `Origin: null`. The rest are

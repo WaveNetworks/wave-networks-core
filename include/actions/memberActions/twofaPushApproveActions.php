@@ -31,6 +31,11 @@ if (($_POST['action'] ?? '') == 'twofaPushDecide' && function_exists('wn_2fa_pus
 
     // Device key (shard/1.6): bind on first use, then an approval needs an allowed phone's key.
     // "Not me" never needs it: blocking is always safe.
+    // An approval also needs the phone app's device token, so a browser session cannot
+    // approve while no device key is bound yet (#2979).
+    if (count($errs) <= 0 && $decision === 'approve' && !(function_exists('wn_request_is_device_token') && wn_request_is_device_token())) {
+        $errs['device'] = 'Approve this sign-in in the phone app.';
+    }
     if (count($errs) <= 0 && $decision === 'approve') {
         $key = (string)($_POST['device_key'] ?? '');
         if ($key !== '') { wn_2fa_push_bind_key((int)$_SESSION['user_id'], $_SESSION['shard_id'] ?? 0, (string)($_POST['push_token'] ?? ''), $key); }

@@ -31,6 +31,10 @@ if (($_POST['action'] ?? '') == 'loginApproveDecide' && wn_login_approve_enabled
     $decision = $_POST['decision'] ?? '';
     if (empty($_SESSION['user_id'])) { $errs['auth'] = 'Login required.'; }
     if (!in_array($decision, ['approve', 'deny'], true)) { $errs['decision'] = 'Choose Approve or Not me.'; }
+    // Only the phone app (its device token) may answer, never a browser session (#2979).
+    if (!$errs && !(function_exists('wn_request_is_device_token') && wn_request_is_device_token())) {
+        $errs['device'] = 'Approve this sign-in in the phone app.';
+    }
 
     if (count($errs) <= 0) {
         $err = wn_login_approve_decide($_POST['token'] ?? '', (int)$_SESSION['user_id'], $decision === 'approve');
