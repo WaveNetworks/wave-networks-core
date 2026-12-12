@@ -445,10 +445,14 @@ window.WnLogin = (function () {
     }
 
     var tradedCodes = {};
-    /** {APP_SCHEME}://open/auth?c=<code> came back from the browser. Returns true when it was ours. */
+    /** {APP_SCHEME}://open/auth?c=<code> came back from the browser, or the https form
+     *  {AUTH_BASE}app-return.php?c=<code> (a verified App Link / Universal Link, core
+     *  docs/phone-signin-app-links.md). Returns true when it was ours. */
     function oauthReturn(url) {
-        var scheme = window.WN_ENV.APP_SCHEME;
-        if (!scheme || String(url || '').indexOf(scheme + '://open/auth') !== 0) return false;
+        var scheme = window.WN_ENV.APP_SCHEME, base = String(window.WN_ENV.AUTH_BASE || '');
+        url = String(url || '');
+        var https = /^https:\/\//.test(base) && url.indexOf(base + 'app-return.php?') === 0;
+        if (!scheme || (url.indexOf(scheme + '://open/auth') !== 0 && !https)) return false;
         var m = /[?&]c=([0-9a-f]{48})/.exec(url);
         if (!m || tradedCodes[m[1]]) return true;
         tradedCodes[m[1]] = 1;
