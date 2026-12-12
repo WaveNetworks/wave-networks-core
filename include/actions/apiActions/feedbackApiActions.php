@@ -65,10 +65,29 @@ if (($action ?? null) == 'apiSubmitFeedback') {
             if (!empty($_POST['user_role']))     $opts['user_role']     = $_POST['user_role'];
             if (!empty($_POST['context_json']))  $opts['context_json']  = $_POST['context_json'];
 
-            $fid = submit_feedback($message, $type, $opts);
+            // dedupe_key: an importer's own id for this report (e.g. a TestFlight submission). The same
+            // key twice returns the first row instead of a second one, so a re-run or a second ops box
+            // never doubles the list. Stored in context_json.
+            $dedupe = preg_replace('/[^A-Za-z0-9:._-]/', '', (string) ($_POST['dedupe_key'] ?? ''));
+            $fid = false; $dup = false;
+            if ($dedupe !== '') {
+                $ctx = json_decode((string) ($opts['context_json'] ?? ''), true);
+                $ctx = is_array($ctx) ? $ctx : [];
+                $ctx['dedupe_key'] = $dedupe;
+                $opts['context_json'] = json_encode($ctx);
+                $like = sanitize('%"dedupe_key":"' . $dedupe . '"%', SQL);
+                $hit = db_fetch(db_query("SELECT feedback_id FROM feedback WHERE context_json LIKE '$like' LIMIT 1"));
+                if ($hit) { $fid = (int) $hit['feedback_id']; $dup = true; }
+            }
+            if ($fid === false) $fid = submit_feedback($message, $type, $opts);
             if ($fid !== false) {
                 $data['feedback_id'] = $fid;
-                $_SESSION['success'] = 'Feedback submitted.';
+                $data['duplicate'] = $dup ? 1 : 0;
+                // screenshot: base64 image (data: URL or bare), same checks as the in-app widget's.
+                if (!$dup && !empty($_POST['screenshot'])) {
+                    $data['screenshot_saved'] = save_feedback_screenshot($fid, (string) $_POST['screenshot']) ? 1 : 0;
+                }
+                $_SESSION['success'] = $dup ? 'Already submitted.' : 'Feedback submitted.';
             } else {
                 $_SESSION['error'] = 'Failed to submit feedback.';
             }
