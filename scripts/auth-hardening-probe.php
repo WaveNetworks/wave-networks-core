@@ -204,5 +204,19 @@ $ok(strpos($cb, 'oauth_provider = ? AND oauth_id = ?') !== false && strpos($cb, 
 $ok(!preg_match('/get_user_by_email\([^)]*\);\s*\n\s*if \(\$user\)/', $cb), 'SAML ACS still logs in whatever account matches the asserted email');
 $ok(strpos($src('db_migrations/main/7.4.sql'), 'saml_assertion_seen') !== false, 'main/7.4 does not add saml_assertion_seen');
 
+// ── 7. Smaller items: SVG sandbox, baseline headers, feedback link scheme, confirm-link expiry ──
+foreach (['media.php', 'branding.php'] as $f) {
+    $ok(preg_match('/\$ext === \'svg\'.*Content-Security-Policy:[^"]*sandbox/s', $src($f)), "$f serves an uploaded SVG without a sandbox CSP");
+}
+$ht = $src('.htaccess');
+$ok(strpos($ht, 'Strict-Transport-Security') !== false && strpos($ht, "%{HTTPS} == 'on'") !== false, '.htaccess has no HSTS (https-only)');
+$ok(preg_match("/Content-Security-Policy \"[^\"]*frame-ancestors 'self'[^\"]*object-src 'none'/", $ht), '.htaccess has no baseline CSP');
+$fb = $src('views/feedback_admin.php');
+$ok(strpos($fb, 'function safeUrl(') !== false && !preg_match('/href="\' \+ esc\(row\.page_url\)/', $fb),
+    'feedback_admin links page_url without an http(s) scheme check');
+$la = $src('include/actions/loginActions/loginActions.php');
+$ok(preg_match('/confirm_hash = \'\$safe_hash\'.*INTERVAL \$confirm_days DAY/s', $la) || preg_match('/INTERVAL \$confirm_days DAY.*confirm_hash = \'\$safe_hash\'/s', $la),
+    'confirm.php accepts a confirmation link of any age');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

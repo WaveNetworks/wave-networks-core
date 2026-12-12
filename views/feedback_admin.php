@@ -403,7 +403,7 @@ $stats = get_feedback_stats();
 
                         return '<tr>' +
                             '<td>' + fbType(row, typeBadges) + '</td>' +
-                            '<td>' + thumb + '<small>' + msg + '</small>' + fbWhere(row) + (row.page_url ? '<br><a href="' + esc(row.page_url) + '" class="text-muted small" target="_blank">' + esc(row.page_url).substring(0, 50) + '</a>' : '') + '</td>' +
+                            '<td>' + thumb + '<small>' + msg + '</small>' + fbWhere(row) + (safeUrl(row.page_url) ? '<br><a href="' + esc(safeUrl(row.page_url)) + '" class="text-muted small" target="_blank" rel="noopener noreferrer">' + esc(row.page_url).substring(0, 50) + '</a>' : '') + '</td>' +
                             '<td><small>' + esc(row.user_email || '—') + '<br><span class="text-muted">' + esc(row.user_role || '') + '</span></small></td>' +
                             '<td class="text-center"><span class="badge bg-light text-dark">' + (row.upvotes || 0) + '</span></td>' +
                             '<td>' + (statusBadges[row.status] || '') + (row.change_request_id ? ' <button class="badge bg-warning text-dark border-0 ms-1 p-1" style="cursor:pointer" onclick="viewCRDetail(' + row.change_request_id + ')" title="View change request">CR #' + row.change_request_id + '</button>' : '') + '</td>' +
@@ -788,7 +788,7 @@ $stats = get_feedback_stats();
                     items.forEach(function (row) {
                         var msg = esc(row.message);
                         if (msg.length > 120) msg = msg.substring(0, 120) + '...';
-                        var pageLink = row.page_url ? '<a href="' + esc(row.page_url) + '" target="_blank" class="small text-muted" title="' + esc(row.page_url) + '">' + (esc(row.page_url).split('?page=').pop().split('&')[0] || 'link') + '</a>' : '—';
+                        var pageLink = safeUrl(row.page_url) ? '<a href="' + esc(safeUrl(row.page_url)) + '" target="_blank" rel="noopener noreferrer" class="small text-muted" title="' + esc(row.page_url) + '">' + (esc(row.page_url).split('?page=').pop().split('&')[0] || 'link') + '</a>' : '—';
                         html += '<tr>' +
                             '<td>' + (typeBadges[row.feedback_type] || '') + '</td>' +
                             '<td><small>' + msg + '</small></td>' +
@@ -862,6 +862,12 @@ $stats = get_feedback_stats();
     };
 
     // ── Helpers ──────────────────────────────────────────────
+
+    // page_url is sent by the browser that filed the feedback: only http(s) becomes a link,
+    // so a javascript: or data: URL never runs when an admin clicks it (task #2980 item 7).
+    function safeUrl(u) {
+        return (typeof u === 'string' && /^https?:\/\//i.test(u.trim())) ? u.trim() : '';
+    }
 
     function esc(str) {
         if (str === null || str === undefined) return '';

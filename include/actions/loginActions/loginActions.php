@@ -261,10 +261,15 @@ if (($action ?? null) == 'confirmAccount') {
         else { $_SESSION['error'] = $why; }
     } elseif ($hash) {
         $safe_hash = sanitize($hash, SQL);
-        $r = db_query("SELECT user_id FROM user WHERE confirm_hash = '$safe_hash' AND is_confirmed = 0");
+        // A link older than WN_CONFIRM_HASH_DAYS is refused; the resend form issues a fresh one (task #2980 item 7).
+        $confirm_days = defined('WN_CONFIRM_HASH_DAYS') ? (int)WN_CONFIRM_HASH_DAYS : 7;
+        $r = db_query("SELECT user_id, (COALESCE(confirm_hash_created, created_date) < NOW() - INTERVAL $confirm_days DAY) AS expired
+                       FROM user WHERE confirm_hash = '$safe_hash' AND is_confirmed = 0");
         $user = db_fetch($r);
 
-        if ($user) {
+        if ($user && !empty($user['expired'])) {
+            $_SESSION['error'] = 'This confirmation link has expired. Sign in with your email and password and you will be offered a new one.';
+        } elseif ($user) {
             db_query("UPDATE user SET is_confirmed = 1, confirm_hash = NULL WHERE user_id = '{$user['user_id']}'");
             $_SESSION['success'] = 'Email confirmed! You can now log in.';
         } else {

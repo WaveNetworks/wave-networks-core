@@ -71,4 +71,9 @@ ErrorDocument 500 /admin/error.php
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-XSS-Protection "1; mode=block"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # HSTS only on an https response (a plain-http dev host never gets pinned). Baseline CSP that
+    # cannot break inline scripts/styles: no framing by other sites, no <base> hijack, no plugins.
+    # Per-page script policy is later work (task #2980 item 7).
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
+    Header always set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 </IfModule>

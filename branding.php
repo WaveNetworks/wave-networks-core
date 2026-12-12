@@ -62,6 +62,11 @@ if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim($_SERVER['HTTP_IF_NONE_MATCH']
     exit;
 }
 
+if ($ext === 'svg') {
+    // An uploaded SVG opened directly is a document that could run script on this origin:
+    // sandbox it (no script, no same-origin). <img> use is unaffected (task #2980 item 7).
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+}
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($path));
 readfile($path);
