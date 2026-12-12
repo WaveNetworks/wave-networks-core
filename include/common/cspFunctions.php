@@ -43,7 +43,7 @@ function wn_csp_auth_meta() {
  * fails if a view off the list has a handler or an un-nonced inline script.
  */
 function wn_csp_admin_pending_views() {
-    return ['feedback_admin', 'email', 'error_log', 'use_cases', 'notification_admin', 'stripe', 'costs'];
+    return ['feedback_admin', 'email', 'error_log', 'use_cases'];
 }
 
 /**

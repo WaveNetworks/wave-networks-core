@@ -155,7 +155,7 @@ $recurring = get_recurring_costs();
 <!-- ═══════════════════════════════════════════════════════════ -->
 <div class="tab-pane fade" id="tabRecurring">
     <div class="d-flex justify-content-end mb-3">
-        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#recurringModal" onclick="openRecurringModal()">
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#recurringModal" id="btnAddRecurring">
             <i class="bi bi-plus-lg"></i> Add Recurring Cost
         </button>
     </div>
@@ -204,10 +204,10 @@ $recurring = get_recurring_costs();
                         <button class="btn btn-sm btn-outline-secondary" data-edit-recurring="<?= h(json_encode($rec)) ?>" title="Edit">
                             <i class="bi bi-pencil"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-warning" onclick="toggleRecurring(<?= (int)$rec['recurring_id'] ?>)" title="Toggle">
+                        <button class="btn btn-sm btn-outline-warning" data-toggle-recurring="<?= (int)$rec['recurring_id'] ?>" title="Toggle">
                             <i class="bi bi-toggle-on"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="deleteRecurring(<?= (int)$rec['recurring_id'] ?>)" title="Delete">
+                        <button class="btn btn-sm btn-outline-danger" data-delete-recurring="<?= (int)$rec['recurring_id'] ?>" title="Delete">
                             <i class="bi bi-trash"></i>
                         </button>
                     </td>
@@ -390,7 +390,7 @@ $recurring = get_recurring_costs();
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="btnSaveRecurring" onclick="saveRecurring()">Save</button>
+                <button type="button" class="btn btn-primary" id="btnSaveRecurring">Save</button>
             </div>
         </div>
     </div>
@@ -463,7 +463,7 @@ $recurring = get_recurring_costs();
                         var amount  = parseFloat(row.amount);
                         var amtStr  = amount < 0.01 ? '$' + amount.toFixed(6) : '$' + amount.toFixed(2);
                         var date    = row.created ? row.created.substring(0, 16) : '';
-                        var metaBtn = row.metadata ? '<button class="btn btn-sm btn-outline-secondary" onclick="alert(JSON.stringify(JSON.parse(this.dataset.meta), null, 2))" data-meta=\'' + row.metadata.replace(/'/g, '&#39;') + '\' title="View metadata"><i class="bi bi-code-slash"></i></button>' : '';
+                        var metaBtn = row.metadata ? '<button class="btn btn-sm btn-outline-secondary" data-show-meta="1" data-meta=\'' + row.metadata.replace(/'/g, '&#39;') + '\' title="View metadata"><i class="bi bi-code-slash"></i></button>' : '';
 
                         return '<tr>' +
                             '<td>' + row.cost_id + '</td>' +
@@ -489,7 +489,7 @@ $recurring = get_recurring_costs();
                 for (var p = 1; p <= Math.min(totalPages, 10); p++) {
                     var li = document.createElement('li');
                     li.className = 'page-item' + (p === d.page ? ' active' : '');
-                    li.innerHTML = '<button class="page-link" onclick="window._loadCostLog(' + p + ')">' + p + '</button>';
+                    li.innerHTML = '<button class="page-link" data-cost-page="' + p + '">' + p + '</button>';
                     pagesEl.appendChild(li);
                 }
             })
@@ -572,6 +572,19 @@ $recurring = get_recurring_costs();
                 location.reload();
             });
     };
+
+    document.getElementById('btnAddRecurring').addEventListener('click', function () { window.openRecurringModal(); });
+    document.getElementById('btnSaveRecurring').addEventListener('click', function () { window.saveRecurring(); });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-toggle-recurring]');
+        if (b) { window.toggleRecurring(parseInt(b.dataset.toggleRecurring, 10)); return; }
+        b = e.target.closest('[data-delete-recurring]');
+        if (b) { window.deleteRecurring(parseInt(b.dataset.deleteRecurring, 10)); return; }
+        b = e.target.closest('[data-show-meta]');
+        if (b) { alert(JSON.stringify(JSON.parse(b.dataset.meta), null, 2)); return; }
+        b = e.target.closest('[data-cost-page]');
+        if (b) { loadCostLog(parseInt(b.dataset.costPage, 10)); }
+    });
 
     // ── Cost Report Tab ─────────────────────────────────────
 

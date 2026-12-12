@@ -48,7 +48,7 @@ $vapid_configured  = !empty($vapid_pub_now);
                 </div>
             <?php } ?>
 
-            <form id="vapidGenerateForm" onsubmit="generateVapidKeys(event)">
+            <form id="vapidGenerateForm">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-6">
                         <label class="form-label small mb-1">Subject (mailto:) <span class="text-danger">*</span></label>
@@ -64,7 +64,7 @@ $vapid_configured  = !empty($vapid_pub_now);
                             <?= $vapid_configured ? 'Rotate Keys' : 'Generate VAPID Keys' ?>
                         </button>
                         <?php if ($vapid_configured) { ?>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="saveVapidSubject()">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="vapidSaveSubjectBtn">
                             <i class="bi bi-check-lg"></i> Save Subject Only
                         </button>
                         <?php } ?>
@@ -91,7 +91,7 @@ $vapid_configured  = !empty($vapid_pub_now);
                     Keys generated but the config file could not be written. Copy the snippet below into <code><?= h(__DIR__ . '/../config/notifications_config.php') ?></code> by hand, then bounce PHP-FPM.
                 </div>
                 <textarea class="form-control form-control-sm font-monospace" rows="6" id="vapidPasteSnippet" readonly></textarea>
-                <button class="btn btn-sm btn-outline-secondary mt-2" onclick="copyVapidSnippet()">
+                <button class="btn btn-sm btn-outline-secondary mt-2" id="vapidCopySnippetBtn">
                     <i class="bi bi-clipboard"></i> Copy snippet
                 </button>
             </div>
@@ -105,7 +105,7 @@ $vapid_configured  = !empty($vapid_pub_now);
         <div class="card">
             <div class="card-header"><h6 class="mb-0"><i class="bi bi-megaphone me-1"></i> Send Broadcast</h6></div>
             <div class="card-body">
-                <form id="broadcastForm" onsubmit="sendBroadcast(event)">
+                <form id="broadcastForm">
                     <div class="mb-3">
                         <label class="form-label">Category</label>
                         <select class="form-select" name="category_slug">
@@ -145,7 +145,7 @@ $vapid_configured  = !empty($vapid_pub_now);
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h6 class="mb-0"><i class="bi bi-tags me-1"></i> Notification Categories</h6>
-                <button class="btn btn-sm btn-primary" onclick="showCategoryModal()">
+                <button class="btn btn-sm btn-primary" id="addCategoryBtn">
                     <i class="bi bi-plus"></i> Add
                 </button>
             </div>
@@ -176,11 +176,11 @@ $vapid_configured  = !empty($vapid_pub_now);
                             <td><?= $cat['allow_frequency_override'] ? '<i class="bi bi-check text-success"></i>' : '<i class="bi bi-x text-danger"></i>' ?></td>
                             <td class="small text-muted"><?= h($cat['created_by_app'] ?? 'core') ?></td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-outline-secondary" onclick='editCategory(<?= htmlspecialchars(json_encode($cat), ENT_QUOTES, "UTF-8") ?>)'>
+                                <button class="btn btn-sm btn-outline-secondary" data-edit-category="<?= htmlspecialchars(json_encode($cat), ENT_QUOTES, "UTF-8") ?>">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <?php if (!$cat['is_system']) { ?>
-                                <button class="btn btn-sm btn-outline-danger" onclick="deleteCategory(<?= (int)$cat['category_id'] ?>, '<?= h($cat['name']) ?>')">
+                                <button class="btn btn-sm btn-outline-danger" data-delete-category="<?= (int)$cat['category_id'] ?>" data-category-name="<?= h($cat['name']) ?>">
                                     <i class="bi bi-trash"></i>
                                 </button>
                                 <?php } ?>
@@ -198,7 +198,7 @@ $vapid_configured  = !empty($vapid_pub_now);
 <div class="modal fade" id="categoryModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form id="categoryForm" onsubmit="saveCategory(event)">
+            <form id="categoryForm">
                 <div class="modal-header">
                     <h5 class="modal-title" id="categoryModalTitle">Add Category</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -391,4 +391,17 @@ function copyVapidSnippet() {
     ta.select();
     document.execCommand('copy');
 }
+function wnOn(id, ev, fn) { var el = document.getElementById(id); if (el) { el.addEventListener(ev, fn); } }
+wnOn('vapidGenerateForm', 'submit', generateVapidKeys);
+wnOn('vapidSaveSubjectBtn', 'click', saveVapidSubject);
+wnOn('vapidCopySnippetBtn', 'click', copyVapidSnippet);
+wnOn('broadcastForm', 'submit', sendBroadcast);
+wnOn('addCategoryBtn', 'click', showCategoryModal);
+wnOn('categoryForm', 'submit', saveCategory);
+document.addEventListener('click', function(e) {
+    var ed = e.target.closest('[data-edit-category]');
+    if (ed) { editCategory(JSON.parse(ed.getAttribute('data-edit-category'))); return; }
+    var del = e.target.closest('[data-delete-category]');
+    if (del) { deleteCategory(parseInt(del.getAttribute('data-delete-category'), 10), del.getAttribute('data-category-name')); }
+});
 </script>

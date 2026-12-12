@@ -282,7 +282,7 @@ $stripe_configured = is_stripe_configured();
     <div class="card d-none" id="lookupResultCard">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h6 class="mb-0">Result</h6>
-            <button class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('lookupResult').textContent)">Copy</button>
+            <button class="btn btn-sm btn-outline-secondary" id="btnCopyLookup">Copy</button>
         </div>
         <div class="card-body">
             <pre id="lookupResult" class="mb-0" style="max-height:500px;overflow:auto;font-size:0.8rem;"></pre>
@@ -324,7 +324,7 @@ $stripe_configured = is_stripe_configured();
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger" id="btnConfirmRefund" onclick="window._confirmRefund()">Process Refund</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmRefund">Process Refund</button>
             </div>
         </div>
     </div>
@@ -419,9 +419,9 @@ $stripe_configured = is_stripe_configured();
                     tbody.innerHTML = d.items.map(function (row) {
                         var userCol = row.user_email ? '<a href="index.php?page=user_edit&id=' + row.user_id + '">' + escHtml(row.user_email) + '</a>' : (row.user_id || '<span class="text-muted">—</span>');
                         var canRefund = (row.status === 'succeeded' || row.status === 'partially_refunded') && row.stripe_payment_id;
-                        var actions = '<button class="btn btn-sm btn-outline-secondary me-1" onclick="window._viewTxn(' + row.transaction_id + ')" title="Details"><i class="bi bi-eye"></i></button>';
+                        var actions = '<button class="btn btn-sm btn-outline-secondary me-1" data-view-txn="' + parseInt(row.transaction_id, 10) + '" title="Details"><i class="bi bi-eye"></i></button>';
                         if (canRefund) {
-                            actions += '<button class="btn btn-sm btn-outline-danger" onclick="window._openRefund(' + row.transaction_id + ', ' + row.amount + ')" title="Refund"><i class="bi bi-arrow-counterclockwise"></i></button>';
+                            actions += '<button class="btn btn-sm btn-outline-danger" data-refund-txn="' + parseInt(row.transaction_id, 10) + '" data-refund-amount="' + (parseFloat(row.amount) || 0) + '" title="Refund"><i class="bi bi-arrow-counterclockwise"></i></button>';
                         }
                         return '<tr>' +
                             '<td>' + row.transaction_id + '</td>' +
@@ -446,7 +446,7 @@ $stripe_configured = is_stripe_configured();
                 for (var p = 1; p <= Math.min(totalPages, 10); p++) {
                     var li = document.createElement('li');
                     li.className = 'page-item' + (p === d.page ? ' active' : '');
-                    li.innerHTML = '<button class="page-link" onclick="window._loadTxn(' + p + ')">' + p + '</button>';
+                    li.innerHTML = '<button class="page-link" data-txn-page="' + p + '">' + p + '</button>';
                     pagesEl.appendChild(li);
                 }
             });
@@ -605,7 +605,7 @@ $stripe_configured = is_stripe_configured();
                 for (var p = 1; p <= Math.min(totalPages, 10); p++) {
                     var li = document.createElement('li');
                     li.className = 'page-item' + (p === d.page ? ' active' : '');
-                    li.innerHTML = '<button class="page-link" onclick="window._loadRef(' + p + ')">' + p + '</button>';
+                    li.innerHTML = '<button class="page-link" data-ref-page="' + p + '">' + p + '</button>';
                     pagesEl.appendChild(li);
                 }
             });
@@ -738,5 +738,19 @@ $stripe_configured = is_stripe_configured();
             });
     });
 
+    document.getElementById('btnCopyLookup').addEventListener('click', function () {
+        navigator.clipboard.writeText(document.getElementById('lookupResult').textContent);
+    });
+    document.getElementById('btnConfirmRefund').addEventListener('click', function () { window._confirmRefund(); });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-view-txn]');
+        if (b) { window._viewTxn(parseInt(b.dataset.viewTxn, 10)); return; }
+        b = e.target.closest('[data-refund-txn]');
+        if (b) { window._openRefund(parseInt(b.dataset.refundTxn, 10), parseFloat(b.dataset.refundAmount)); return; }
+        b = e.target.closest('[data-txn-page]');
+        if (b) { loadTransactions(parseInt(b.dataset.txnPage, 10)); return; }
+        b = e.target.closest('[data-ref-page]');
+        if (b) { loadRefunds(parseInt(b.dataset.refPage, 10)); }
+    });
 })();
 </script>
