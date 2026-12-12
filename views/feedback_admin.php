@@ -51,7 +51,7 @@ $stats = get_feedback_stats();
     <!-- Filters -->
     <div class="row mb-3 g-2">
         <div class="col-md-2">
-            <select class="form-select form-select-sm" id="fbFilterType" onchange="loadFeedback(1)">
+            <select class="form-select form-select-sm" id="fbFilterType" data-fb-change="fb">
                 <option value="">All Types</option>
                 <option value="bug">Bug</option>
                 <option value="suggestion">Suggestion</option>
@@ -59,12 +59,12 @@ $stats = get_feedback_stats();
             </select>
         </div>
         <div class="col-md-2">
-            <select class="form-select form-select-sm" id="fbFilterSource" onchange="loadFeedback(1)">
+            <select class="form-select form-select-sm" id="fbFilterSource" data-fb-change="fb">
                 <option value="">All Sources</option>
             </select>
         </div>
         <div class="col-md-2">
-            <select class="form-select form-select-sm" id="fbFilterStatus" onchange="loadFeedback(1)">
+            <select class="form-select form-select-sm" id="fbFilterStatus" data-fb-change="fb">
                 <option value="">All Status</option>
                 <option value="new">New</option>
                 <option value="reviewed">Reviewed</option>
@@ -74,26 +74,26 @@ $stats = get_feedback_stats();
             </select>
         </div>
         <div class="col-md-3">
-            <input type="text" class="form-control form-control-sm" id="fbFilterSearch" placeholder="Search feedback..." onkeydown="if(event.key==='Enter'){event.preventDefault();loadFeedback(1);}">
+            <input type="text" class="form-control form-control-sm" id="fbFilterSearch" placeholder="Search feedback...">
         </div>
         <div class="col-md-1">
-            <button class="btn btn-sm btn-primary w-100" id="btnFilterFb" onclick="loadFeedback(1)">Filter</button>
+            <button class="btn btn-sm btn-primary w-100" id="btnFilterFb" data-fb-act="fbload" data-page="1">Filter</button>
         </div>
     </div>
 
     <!-- Date range + quick jump -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <label class="text-muted small mb-0">From</label>
-        <input type="date" class="form-control form-control-sm" id="fbDateFrom" style="width:auto" onchange="loadFeedback(1)">
+        <input type="date" class="form-control form-control-sm" id="fbDateFrom" style="width:auto" data-fb-change="fb">
         <label class="text-muted small mb-0">To</label>
-        <input type="date" class="form-control form-control-sm" id="fbDateTo" style="width:auto" onchange="loadFeedback(1)">
+        <input type="date" class="form-control form-control-sm" id="fbDateTo" style="width:auto" data-fb-change="fb">
         <span class="text-muted small ms-2"><i class="bi bi-lightning-charge me-1"></i>Quick jump:</span>
         <div class="btn-group btn-group-sm" role="group">
-            <button class="btn btn-outline-info" onclick="fbQuickJump('new')">New</button>
-            <button class="btn btn-outline-danger" onclick="fbQuickJump('bugs')">Open bugs</button>
-            <button class="btn btn-outline-secondary" onclick="fbQuickJump('today')">Today</button>
-            <button class="btn btn-outline-secondary" onclick="fbQuickJump('week')">Last 7 days</button>
-            <button class="btn btn-outline-primary" onclick="fbQuickJump('clear')">Clear filters</button>
+            <button class="btn btn-outline-info" data-fb-act="jump" data-arg="new">New</button>
+            <button class="btn btn-outline-danger" data-fb-act="jump" data-arg="bugs">Open bugs</button>
+            <button class="btn btn-outline-secondary" data-fb-act="jump" data-arg="today">Today</button>
+            <button class="btn btn-outline-secondary" data-fb-act="jump" data-arg="week">Last 7 days</button>
+            <button class="btn btn-outline-primary" data-fb-act="jump" data-arg="clear">Clear filters</button>
         </div>
     </div>
 
@@ -134,7 +134,7 @@ $stats = get_feedback_stats();
     <div class="d-flex justify-content-between mb-3">
         <!-- Filters -->
         <div class="d-flex gap-2">
-            <select class="form-select form-select-sm" id="crFilterStatus" onchange="loadChangeRequests(1)" style="width:auto">
+            <select class="form-select form-select-sm" id="crFilterStatus" data-fb-change="cr" style="width:auto">
                 <option value="">All Status</option>
                 <option value="proposed">Proposed</option>
                 <option value="approved">Approved</option>
@@ -143,12 +143,12 @@ $stats = get_feedback_stats();
                 <option value="paused">Paused</option>
                 <option value="rejected">Rejected</option>
             </select>
-            <select class="form-select form-select-sm" id="crFilterType" onchange="loadChangeRequests(1)" style="width:auto">
+            <select class="form-select form-select-sm" id="crFilterType" data-fb-change="cr" style="width:auto">
                 <option value="">All Types</option>
                 <option value="change">Change</option>
                 <option value="addition">Addition</option>
             </select>
-            <select class="form-select form-select-sm" id="crFilterPriority" onchange="loadChangeRequests(1)" style="width:auto">
+            <select class="form-select form-select-sm" id="crFilterPriority" data-fb-change="cr" style="width:auto">
                 <option value="">All Priority</option>
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
@@ -156,11 +156,11 @@ $stats = get_feedback_stats();
                 <option value="low">Low</option>
             </select>
             <div class="form-check form-check-inline ms-2">
-                <input class="form-check-input" type="checkbox" id="crShowRejected" onchange="loadChangeRequests(1)">
+                <input class="form-check-input" type="checkbox" id="crShowRejected" data-fb-change="cr">
                 <label class="form-check-label small" for="crShowRejected">Show rejected</label>
             </div>
         </div>
-        <button class="btn btn-sm btn-primary" onclick="openCRModal()">
+        <button class="btn btn-sm btn-primary" data-fb-act="crnew">
             <i class="bi bi-plus-lg"></i> New Change Request
         </button>
     </div>
@@ -236,7 +236,7 @@ $stats = get_feedback_stats();
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="saveCR()">Save</button>
+                <button type="button" class="btn btn-primary" data-fb-act="crsave">Save</button>
             </div>
         </div>
     </div>
@@ -257,7 +257,7 @@ $stats = get_feedback_stats();
                 </select>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-primary btn-sm" onclick="confirmGroup()">Group</button>
+                <button type="button" class="btn btn-primary btn-sm" data-fb-act="group">Group</button>
             </div>
         </div>
     </div>
@@ -270,7 +270,7 @@ $stats = get_feedback_stats();
             <div class="modal-header">
                 <h5 class="modal-title">Feedback capture</h5>
                 <div class="ms-auto d-flex gap-2 align-items-center">
-                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteScreenshot" onclick="doDeleteScreenshot()">
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteScreenshot" data-fb-act="delshot">
                         <i class="bi bi-trash"></i> Delete capture
                     </button>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -379,15 +379,15 @@ $stats = get_feedback_stats();
                         };
 
                         var isUpvoted = userUpvotes.indexOf(parseInt(row.feedback_id)) !== -1;
-                        var upBtn = '<button class="btn btn-sm ' + (isUpvoted ? 'btn-warning' : 'btn-outline-warning') + '" onclick="doUpvote(' + row.feedback_id + ')" title="Upvote"><i class="bi bi-hand-thumbs-up"></i></button>';
+                        var upBtn = '<button class="btn btn-sm ' + (isUpvoted ? 'btn-warning' : 'btn-outline-warning') + '" data-fb-act="upvote" data-id="' + parseInt(row.feedback_id) + '" title="Upvote"><i class="bi bi-hand-thumbs-up"></i></button>';
                         var msg = esc(row.message);
                         if (msg.length > 120) msg = msg.substring(0, 120) + '...';
 
                         var actions = upBtn + ' ';
                         if (row.status !== 'dismissed') {
-                            actions += '<button class="btn btn-sm btn-outline-secondary" onclick="openGroupModal(' + row.feedback_id + ')" title="Group"><i class="bi bi-link-45deg"></i></button> ';
-                            actions += '<button class="btn btn-sm btn-outline-success" onclick="openCRFromFeedback(' + row.feedback_id + ')" title="Create CR"><i class="bi bi-arrow-up-circle"></i></button> ';
-                            actions += '<button class="btn btn-sm btn-outline-dark" onclick="doDismiss(' + row.feedback_id + ')" title="Dismiss"><i class="bi bi-x-lg"></i></button>';
+                            actions += '<button class="btn btn-sm btn-outline-secondary" data-fb-act="groupmodal" data-id="' + parseInt(row.feedback_id) + '" title="Group"><i class="bi bi-link-45deg"></i></button> ';
+                            actions += '<button class="btn btn-sm btn-outline-success" data-fb-act="crfromfb" data-id="' + parseInt(row.feedback_id) + '" title="Create CR"><i class="bi bi-arrow-up-circle"></i></button> ';
+                            actions += '<button class="btn btn-sm btn-outline-dark" data-fb-act="dismiss" data-id="' + parseInt(row.feedback_id) + '" title="Dismiss"><i class="bi bi-x-lg"></i></button>';
                         }
 
                         // Thumbnail + viewport hint, only when a capture exists.
@@ -396,7 +396,7 @@ $stats = get_feedback_stats();
                             var src = '../feedback/screenshot/' + row.feedback_id;
                             var vp = (row.viewport_w && row.viewport_h) ? (row.viewport_w + '×' + row.viewport_h) : '';
                             thumb = '<img src="' + src + '" alt="capture" ' +
-                                'onclick="viewFeedbackScreenshot(' + row.feedback_id + ')" ' +
+                                'data-fb-act="shot" data-id="' + parseInt(row.feedback_id) + '" ' +
                                 'title="Click to view full size' + (vp ? ' (' + vp + ')' : '') + '" ' +
                                 'style="width:48px; height:48px; object-fit:cover; border:1px solid #ddd; border-radius:3px; cursor:pointer; margin-right:6px; vertical-align:middle;">';
                         }
@@ -406,7 +406,7 @@ $stats = get_feedback_stats();
                             '<td>' + thumb + '<small>' + msg + '</small>' + fbWhere(row) + (safeUrl(row.page_url) ? '<br><a href="' + esc(safeUrl(row.page_url)) + '" class="text-muted small" target="_blank" rel="noopener noreferrer">' + esc(row.page_url).substring(0, 50) + '</a>' : '') + '</td>' +
                             '<td><small>' + esc(row.user_email || '—') + '<br><span class="text-muted">' + esc(row.user_role || '') + '</span></small></td>' +
                             '<td class="text-center"><span class="badge bg-light text-dark">' + (row.upvotes || 0) + '</span></td>' +
-                            '<td>' + (statusBadges[row.status] || '') + (row.change_request_id ? ' <button class="badge bg-warning text-dark border-0 ms-1 p-1" style="cursor:pointer" onclick="viewCRDetail(' + row.change_request_id + ')" title="View change request">CR #' + row.change_request_id + '</button>' : '') + '</td>' +
+                            '<td>' + (statusBadges[row.status] || '') + (row.change_request_id ? ' <button class="badge bg-warning text-dark border-0 ms-1 p-1" style="cursor:pointer" data-fb-act="crview" data-id="' + parseInt(row.change_request_id) + '" title="View change request">CR #' + row.change_request_id + '</button>' : '') + '</td>' +
                             '<td><small>' + (row.created ? row.created.substring(0, 16) : '') + '</small></td>' +
                             '<td class="text-end text-nowrap">' + actions + '</td>' +
                             '</tr>';
@@ -423,7 +423,7 @@ $stats = get_feedback_stats();
                 for (var p = 1; p <= Math.min(totalPages, 10); p++) {
                     var li = document.createElement('li');
                     li.className = 'page-item' + (p === d.page ? ' active' : '');
-                    li.innerHTML = '<button class="page-link" onclick="loadFeedback(' + p + ')">' + p + '</button>';
+                    li.innerHTML = '<button class="page-link" data-fb-act="fbload" data-page="' + p + '">' + p + '</button>';
                     pEl.appendChild(li);
                 }
             });
@@ -489,8 +489,8 @@ $stats = get_feedback_stats();
             mark = ' <span class="badge text-bg-light border" title="' + esc(tip) + '">' + who + '</span>';
         }
         var items = ['bug', 'suggestion', 'general'].map(function (t) {
-            return '<li><button class="dropdown-item' + (t === row.feedback_type ? ' active' : '') + '" type="button" onclick="doSetType(' +
-                parseInt(row.feedback_id) + ', \'' + t + '\')">' + t.charAt(0).toUpperCase() + t.slice(1) + '</button></li>';
+            return '<li><button class="dropdown-item' + (t === row.feedback_type ? ' active' : '') + '" type="button" data-fb-act="settype" data-id="' +
+                parseInt(row.feedback_id) + '" data-arg="' + t + '">' + t.charAt(0).toUpperCase() + t.slice(1) + '</button></li>';
         }).join('');
         return '<div class="dropdown d-inline-block"><button class="btn btn-link p-0 border-0 align-baseline" type="button" ' +
             'data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false" title="Change the type">' + badge + '</button>' +
@@ -638,7 +638,7 @@ $stats = get_feedback_stats();
                             low:      '<span class="badge bg-light text-dark">Low</span>'
                         };
                         var statusOpts = ['proposed','approved','in_progress','completed','paused','rejected'];
-                        var statusSelect = '<select class="form-select form-select-sm" onchange="updateCRStatus(' + cr.change_request_id + ', this.value)" style="width:auto">';
+                        var statusSelect = '<select class="form-select form-select-sm" data-fb-change="crstatus" data-id="' + parseInt(cr.change_request_id) + '" style="width:auto">';
                         statusOpts.forEach(function (s) {
                             statusSelect += '<option value="' + s + '"' + (cr.status === s ? ' selected' : '') + '>' + s.replace('_', ' ') + '</option>';
                         });
@@ -657,10 +657,10 @@ $stats = get_feedback_stats();
                             '<td>' + typeBadge + '</td>' +
                             '<td>' + (priBadges[cr.priority] || '') + '</td>' +
                             '<td>' + statusSelect + '</td>' +
-                            '<td class="text-center"><span class="badge bg-light text-dark" style="cursor:pointer" onclick="viewCRDetail(' + cr.change_request_id + ')" title="View grouped feedback">' + (cr.feedback_count || 0) + '</span></td>' +
+                            '<td class="text-center"><span class="badge bg-light text-dark" style="cursor:pointer" data-fb-act="crview" data-id="' + parseInt(cr.change_request_id) + '" title="View grouped feedback">' + (cr.feedback_count || 0) + '</span></td>' +
                             '<td><small>' + (cr.updated || cr.created || '').substring(0, 16) + '</small></td>' +
                             '<td class="text-end text-nowrap">' +
-                                '<button class="btn btn-sm btn-outline-secondary" onclick="editCR(' + cr.change_request_id + ')" title="Edit"><i class="bi bi-pencil"></i></button>' +
+                                '<button class="btn btn-sm btn-outline-secondary" data-fb-act="credit" data-id="' + parseInt(cr.change_request_id) + '" title="Edit"><i class="bi bi-pencil"></i></button>' +
                             '</td></tr>';
                     }).join('');
                 }
@@ -675,7 +675,7 @@ $stats = get_feedback_stats();
                 for (var p = 1; p <= Math.min(totalPages, 10); p++) {
                     var li = document.createElement('li');
                     li.className = 'page-item' + (p === crPage ? ' active' : '');
-                    li.innerHTML = '<button class="page-link" onclick="loadChangeRequests(' + p + ')">' + p + '</button>';
+                    li.innerHTML = '<button class="page-link" data-fb-act="crload" data-page="' + p + '">' + p + '</button>';
                     pEl.appendChild(li);
                 }
             });
@@ -875,6 +875,46 @@ $stats = get_feedback_stats();
         div.textContent = String(str);
         return div.innerHTML;
     }
+
+    // Handlers live here, not in on*= attributes, so the page runs under the nonce-only script policy
+    // (task #2980). Rows rebuilt by loadFeedback / loadChangeRequests carry data-fb-act + data-id.
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-fb-act]');
+        if (!el) return;
+        var id = parseInt(el.getAttribute('data-id'), 10);
+        var page = parseInt(el.getAttribute('data-page'), 10) || 1;
+        switch (el.getAttribute('data-fb-act')) {
+            case 'fbload':     loadFeedback(page); break;
+            case 'crload':     loadChangeRequests(page); break;
+            case 'jump':       fbQuickJump(el.getAttribute('data-arg')); break;
+            case 'upvote':     doUpvote(id); break;
+            case 'dismiss':    doDismiss(id); break;
+            case 'groupmodal': openGroupModal(id); break;
+            case 'crfromfb':   openCRFromFeedback(id); break;
+            case 'shot':       viewFeedbackScreenshot(id); break;
+            case 'settype':    doSetType(id, el.getAttribute('data-arg')); break;
+            case 'crview':     viewCRDetail(id); break;
+            case 'credit':     editCR(id); break;
+            case 'crnew':      openCRModal(); break;
+            case 'crsave':     saveCR(); break;
+            case 'group':      confirmGroup(); break;
+            case 'delshot':    doDeleteScreenshot(); break;
+            default: return;
+        }
+        e.preventDefault();
+    });
+    document.addEventListener('change', function (e) {
+        var el = e.target.closest('[data-fb-change]');
+        if (!el) return;
+        switch (el.getAttribute('data-fb-change')) {
+            case 'fb':       loadFeedback(1); break;
+            case 'cr':       loadChangeRequests(1); break;
+            case 'crstatus': updateCRStatus(parseInt(el.getAttribute('data-id'), 10), el.value); break;
+        }
+    });
+    document.getElementById('fbFilterSearch').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); loadFeedback(1); }
+    });
 
     // Initial load
     loadFeedback(1);
