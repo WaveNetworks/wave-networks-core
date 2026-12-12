@@ -1,0 +1,21 @@
+# Production runs MariaDB; the dev compose's mysql:8.0 rejects ADD COLUMN IF NOT EXISTS,
+# so its migrations stop at main/4.5 and the #2980 columns never exist. Same stack on MariaDB.
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:18080:80"
+  mailhog:
+    ports: !override
+      - "127.0.0.1:18025:8025"
+  db:
+    image: mariadb:10.6
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdev_root_password_123"]
+  db_shard:
+    image: mariadb:10.6
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdev_root_password_123"]
+  db_shard2:
+    image: mariadb:10.6
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdev_root_password_123"]
