@@ -117,6 +117,11 @@ EMAIL_WRITE_OK_RE = re.compile(r'is_confirmed|anonym|wn_protected_account|is_adm
 MAIL_SEND_RE = re.compile(r'\b(queue_email|send_email|wn_send_\w*mail|wn_queue_\w*|sendmail|mail)\s*\(|->send\s*\(|PHPMailer')
 TOAST_DEF_RE = re.compile(r'function\s+showToast\b|showToast\s*[:=]\s*function')
 TOAST_ESC_RE = re.compile(r'function\s+esc\w*\s*\(|escapeHtml|textContent|createTextNode|opts\.html')
+# Task #2980 item 7: a web root (core, child-app, every app; not a mounted sub-admin, which inherits the app's
+# headers) sends HSTS on https and a baseline CSP that forbids framing, <base> hijack and plugins.
+HSTS_RE = re.compile(r'^\s*Header\s+(always\s+)?set\s+Strict-Transport-Security\s+"[^"]*max-age=\d{7,}', re.I | re.M)
+CSP_RE = re.compile(r'^\s*Header\s+(always\s+)?set\s+Content-Security-Policy\s+"([^"]*)"', re.I | re.M)
+CSP_NEEDS = ("frame-ancestors 'self'", "base-uri 'self'", "object-src 'none'")
 
 
 def walk(root, exts):
@@ -270,6 +275,15 @@ def static_scan(root):
             m = rx.search(src)
             if m:  # name file + kind only, never the value
                 add('secret-committed', MED if kind in WEAK_SECRETS else HIGH, path, src.count('\n', 0, m.start()) + 1, f'{kind} in {r}')
+    if os.path.exists(os.path.join(root, 'auth', 'login.php')) and not os.path.exists(os.path.join(root, 'subadmin.json')):
+        ht = os.path.join(root, '.htaccess')
+        src = read(ht) if os.path.exists(ht) else ''
+        if not HSTS_RE.search(src):
+            add('htaccess-without-hsts', HIGH, ht, 1, '.htaccess does not set Strict-Transport-Security (max-age >= 1 year) on https')
+        csp = ' '.join(m.group(2) for m in CSP_RE.finditer(src))
+        missing = [d for d in CSP_NEEDS if d not in csp]
+        if missing:
+            add('htaccess-without-baseline-csp', HIGH, ht, 1, '.htaccess Content-Security-Policy lacks ' + '; '.join(missing))
     # Request input in a dir .htaccess denies (scripts/, tests/) is CLI code: a candidate, not a HIGH.
     for f in out:
         if f['severity'] == HIGH and f['pattern'] in REQUEST_PATTERNS and denied(root, os.path.dirname(f['file'])):
