@@ -21,8 +21,33 @@ window.Platform = (function () {
         queue = [];
     }
 
+    /*
+     * Status-bar icons follow the screen (owner 2026-12-12: "common to all apps at first, light mode
+     * still has light native icons on iphone"). cordova-plugin-statusbar starts iOS on lightcontent
+     * (white clock and battery), which disappear on a light screen. Dark icons on a light page, light
+     * on a dark one: read <html data-bs-theme>, else the system preference, and re-apply whenever
+     * either changes (apps switch the attribute when the person picks a mode).
+     */
+    function syncStatusBar() {
+        var sb = window.StatusBar;
+        if (!sb) return;
+        var t = document.documentElement.getAttribute('data-bs-theme');
+        var dark = t ? t === 'dark' : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        try { if (dark) sb.styleLightContent(); else sb.styleDefault(); } catch (e) {}
+    }
+    function watchStatusBar() {
+        syncStatusBar();
+        try {
+            new MutationObserver(syncStatusBar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        } catch (e) {}
+        var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        if (mq && mq.addEventListener) mq.addEventListener('change', syncStatusBar);
+        document.addEventListener('resume', syncStatusBar, false);
+    }
+
     if (isDevice) {
         document.addEventListener('deviceready', flush, false);
+        document.addEventListener('deviceready', watchStatusBar, false);
     } else {
         // No cordova.js (it 404s in a browser — the ghost include). Boot on DOM.
         if (document.readyState === 'loading') {
