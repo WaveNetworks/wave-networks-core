@@ -76,17 +76,24 @@ if (($action ?? null) == 'apiSubmitFeedback') {
                 $ctx['dedupe_key'] = $dedupe;
                 $opts['context_json'] = json_encode($ctx);
                 $like = sanitize('%"dedupe_key":"' . $dedupe . '"%', SQL);
-                $hit = db_fetch(db_query("SELECT feedback_id FROM feedback WHERE context_json LIKE '$like' LIMIT 1"));
+                $hit = db_fetch(db_query("SELECT feedback_id, screenshot_path FROM feedback WHERE context_json LIKE '$like' LIMIT 1"));
                 if ($hit) { $fid = (int) $hit['feedback_id']; $dup = true; }
             }
-            if ($fid === false) $fid = submit_feedback($message, $type, $opts);
+            // screenshot: base64 image (data: URL or bare), same checks and storage as the in-app widget's.
+            $shot = (string) ($_POST['screenshot'] ?? '');
+            if ($fid === false) {
+                if ($shot !== '') $opts['screenshot_b64'] = $shot;
+                $fid = submit_feedback($message, $type, $opts);
+            } elseif ($shot !== '' && empty($hit['screenshot_path'])) {
+                // A repeat that brings the screenshot the first one lacked fills it in.
+                $rel = save_feedback_screenshot($fid, $shot);
+                if ($rel) db_query("UPDATE feedback SET screenshot_path = '" . sanitize($rel, SQL) . "' WHERE feedback_id = '" . (int) $fid . "'");
+            }
             if ($fid !== false) {
                 $data['feedback_id'] = $fid;
                 $data['duplicate'] = $dup ? 1 : 0;
-                // screenshot: base64 image (data: URL or bare), same checks as the in-app widget's.
-                if (!$dup && !empty($_POST['screenshot'])) {
-                    $data['screenshot_saved'] = save_feedback_screenshot($fid, (string) $_POST['screenshot']) ? 1 : 0;
-                }
+                $row = db_fetch(db_query("SELECT screenshot_path FROM feedback WHERE feedback_id = '" . (int) $fid . "'"));
+                $data['screenshot_saved'] = !empty($row['screenshot_path']) ? 1 : 0;
                 $_SESSION['success'] = $dup ? 'Already submitted.' : 'Feedback submitted.';
             } else {
                 $_SESSION['error'] = 'Failed to submit feedback.';
