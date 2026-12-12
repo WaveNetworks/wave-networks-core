@@ -218,5 +218,23 @@ $la = $src('include/actions/loginActions/loginActions.php');
 $ok(preg_match('/confirm_hash = \'\$safe_hash\'.*INTERVAL \$confirm_days DAY/s', $la) || preg_match('/INTERVAL \$confirm_days DAY.*confirm_hash = \'\$safe_hash\'/s', $la),
     'confirm.php accepts a confirmation link of any age');
 
+// ── 7. phone handoff: a custom scheme is safe only while these hold (docs/phone-signin-app-links.md) ──
+$of = $src('include/common/oauthFunctions.php');
+$fnBody = function ($code, $name) {  // `function NAME(` up to the next top-level function
+    $i = strpos($code, "function $name(");
+    if ($i === false) { return ''; }
+    $j = strpos($code, "\nfunction ", $i + 1);
+    return substr($code, $i, $j === false ? null : $j - $i);
+};
+$ex = $fnBody($of, 'oauth_device_exchange');
+$ok(strpos($ex, "hash_equals(\$row['challenge'], hash('sha256', \$verifier))") !== false,
+    'deviceOAuthExchange does not bind the code to the app\'s verifier (PKCE)');
+$ok(strpos($ex, 'used_at IS NULL') !== false && strpos($ex, 'rowCount()') !== false, 'a phone sign-in code can be spent twice');
+$ok(strpos($fnBody($of, 'oauth_device_handoff'), 'INTERVAL 5 MINUTE') !== false, 'a phone sign-in code lives longer than 5 minutes');
+$hcp = $fnBody($of, 'oauth_handle_callback_page');
+$ok(strpos($hcp, "\$opts['device_scheme']") !== false && strpos($hcp, "\$_GET['scheme']") === false
+    && strpos($hcp, "'javascript'") !== false && strpos($hcp, "'https'") !== false,
+    'the phone return scheme can come from the URL or be a web/script scheme');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);
