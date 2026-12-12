@@ -96,9 +96,9 @@ function media_human_size(int $bytes): string {
                 </div>
                 <div class="input-group input-group-sm mt-2">
                     <input type="text" class="form-control" style="font-size:0.7rem;" value="<?= h($url) ?>" readonly
-                           id="murl-<?= (int)$a['asset_id'] ?>" onclick="this.select()">
+                           id="murl-<?= (int)$a['asset_id'] ?>" data-wn-select-on-click>
                     <button class="btn btn-outline-secondary" type="button" title="Copy URL"
-                            onclick="copyMediaUrl('murl-<?= (int)$a['asset_id'] ?>', this)"><i class="bi bi-clipboard"></i></button>
+                            data-copy-media-url="murl-<?= (int)$a['asset_id'] ?>"><i class="bi bi-clipboard"></i></button>
                     <a class="btn btn-outline-secondary" href="<?= h($url) ?>" target="_blank" title="Open"><i class="bi bi-box-arrow-up-right"></i></a>
                 </div>
             </div>
@@ -108,7 +108,7 @@ function media_human_size(int $bytes): string {
                         data-asset-id="<?= (int)$a['asset_id'] ?>"
                         data-asset-ext="<?= h(strtolower($a['ext'])) ?>"
                         data-asset-name="<?= h($a['title'] ?: $a['original_name']) ?>"><i class="bi bi-arrow-repeat"></i> Replace</button>
-                <form method="post" onsubmit="return confirm('Delete this media asset? Any pages using its URL will break.');" class="d-inline">
+                <form method="post" data-wn-confirm="Delete this media asset? Any pages using its URL will break." class="d-inline">
                     <input type="hidden" name="action" value="deleteMedia">
                     <input type="hidden" name="asset_id" value="<?= (int)$a['asset_id'] ?>">
                     <button type="submit" class="btn btn-sm btn-link text-danger p-0 me-2" style="font-size:0.75rem;"><i class="bi bi-trash"></i> Delete</button>
@@ -159,6 +159,10 @@ if (replaceMediaModal) {
         file.setAttribute('accept', ext ? '.' + ext : '');
     });
 }
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-copy-media-url]');
+    if (btn) { copyMediaUrl(btn.getAttribute('data-copy-media-url'), btn); }
+});
 function copyMediaUrl(inputId, btn) {
     var inp = document.getElementById(inputId);
     if (!inp) return;

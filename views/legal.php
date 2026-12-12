@@ -76,7 +76,7 @@ $public_url = wn_legal_public_url($type, $app);
         <input type="hidden" name="page" value="legal">
         <input type="hidden" name="type" value="<?= h($type) ?>">
         <label class="small text-body-secondary" for="legalApp">For</label>
-        <select class="form-select form-select-sm" id="legalApp" name="app" onchange="this.form.submit()">
+        <select class="form-select form-select-sm" id="legalApp" name="app" data-wn-autosubmit>
             <?php foreach ($apps as $slug => $name) { ?>
             <option value="<?= h($slug) ?>" <?= $slug === $app ? 'selected' : '' ?>><?= h($name) ?></option>
             <?php } ?>
@@ -202,12 +202,12 @@ $public_url = wn_legal_public_url($type, $app);
                     <div class="d-flex flex-wrap gap-2">
                         <button type="submit" name="action" value="saveLegalDraft" class="btn btn-outline-primary"><i class="bi bi-save me-1"></i>Save draft</button>
                         <button type="submit" name="action" value="publishLegalVersion" class="btn btn-primary"
-                                onclick="return confirm('Publish as version ' + document.getElementById('legalLabel').value + '? Published versions cannot be edited.');">
+                                id="legalPublishBtn" data-wn-confirm="Publish this as a new version? Published versions cannot be edited.">
                             <i class="bi bi-send-check me-1"></i>Publish new version
                         </button>
                         <?php if ($draft) { ?>
                         <button type="submit" name="action" value="discardLegalDraft" class="btn btn-outline-danger ms-auto" formnovalidate
-                                onclick="return confirm('Discard this draft?');"><i class="bi bi-trash me-1"></i>Discard draft</button>
+                                data-wn-confirm="Discard this draft?"><i class="bi bi-trash me-1"></i>Discard draft</button>
                         <?php } ?>
                     </div>
                 </form>
@@ -305,4 +305,10 @@ $public_url = wn_legal_public_url($type, $app);
     lab.addEventListener('input', function () { touched = true; });
     box.addEventListener('change', function () { if (!touched) lab.value = box.checked ? lab.dataset.major : lab.dataset.minor; });
 })();
+// Name the version in the publish confirm (data-wn-confirm, bs-init.js) as it stands when clicked.
+// window capture runs before bs-init's document capture listener, for mouse and keyboard clicks alike.
+window.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('#legalPublishBtn') : null, lab = document.getElementById('legalLabel');
+    if (btn && lab) btn.setAttribute('data-wn-confirm', 'Publish as version ' + lab.value + '? Published versions cannot be edited.');
+}, true);
 </script>

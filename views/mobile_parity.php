@@ -26,10 +26,10 @@ $page_title = 'Mobile Parity';
                 <span class="badge bg-success"   id="parityBadgeWired">0 wired</span>
                 <span class="badge bg-dark"      id="parityBadgeNa">0 n/a</span>
 
-                <select class="form-select form-select-sm" id="parityAppFilter" style="width:auto" onchange="loadParity()">
+                <select class="form-select form-select-sm" id="parityAppFilter" style="width:auto">
                     <option value="">All apps</option>
                 </select>
-                <select class="form-select form-select-sm" id="parityCatFilter" style="width:auto" onchange="loadParity()">
+                <select class="form-select form-select-sm" id="parityCatFilter" style="width:auto">
                     <option value="">All categories</option>
                     <option value="page">page</option>
                     <option value="action">action</option>
@@ -38,7 +38,7 @@ $page_title = 'Mobile Parity';
                     <option value="widget">widget</option>
                     <option value="element">element</option>
                 </select>
-                <select class="form-select form-select-sm" id="parityStatusFilter" style="width:auto" onchange="loadParity()">
+                <select class="form-select form-select-sm" id="parityStatusFilter" style="width:auto">
                     <option value="">All status</option>
                     <option value="missing" selected>missing</option>
                     <option value="partial">partial</option>
@@ -46,7 +46,7 @@ $page_title = 'Mobile Parity';
                     <option value="n_a">n/a</option>
                 </select>
 
-                <button class="btn btn-sm btn-outline-primary" type="button" onclick="loadParity()">
+                <button class="btn btn-sm btn-outline-primary" type="button" id="parityRefresh">
                     <i class="bi bi-arrow-clockwise"></i>
                 </button>
             </div>
@@ -179,7 +179,7 @@ $page_title = 'Mobile Parity';
                         + '<td class="small"><code>' + esc(r.desktop_source||'') + '</code></td>'
                         + '<td class="small"><code>' + esc(r.mobile_source||'') + '</code></td>'
                         + '<td><span class="badge bg-secondary">' + esc(r.priority||'medium') + '</span></td>'
-                        + '<td><select class="form-select form-select-sm parity-status-select" style="min-width:7.5rem" data-parity-id="' + r.parity_id + '" onchange="setParityStatus(this)">'
+                        + '<td><select class="form-select form-select-sm parity-status-select" style="min-width:7.5rem" data-parity-id="' + r.parity_id + '">'
                         +   ['missing','partial','wired','n_a'].map(function(s){
                                 return '<option value="'+s+'"' + (s===r.mobile_status?' selected':'') + '>'+s+'</option>';
                             }).join('')
@@ -208,6 +208,14 @@ $page_title = 'Mobile Parity';
         return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
     }); }
     window.loadParity = loadParity;
+    ['parityAppFilter', 'parityCatFilter', 'parityStatusFilter'].forEach(function(id){
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', loadParity);
+    });
+    document.getElementById('parityRefresh')?.addEventListener('click', loadParity);
+    document.getElementById('parityTbody')?.addEventListener('change', function(e){
+        if (e.target.classList.contains('parity-status-select')) window.setParityStatus(e.target);
+    });
 
     // Quick status flip — useful when a feature is shipped and you want to
     // mark a row 'wired' before the next audit pass catches it automatically.

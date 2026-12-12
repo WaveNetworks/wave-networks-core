@@ -28,10 +28,10 @@ $push_subs   = function_exists('get_user_push_subscriptions')
                 <p class="text-muted small mb-0" id="pushStatus">Checking push support...</p>
             </div>
             <div>
-                <button class="btn btn-sm btn-primary d-none" id="enablePushBtn" onclick="subscribeToPush()">
+                <button class="btn btn-sm btn-primary d-none" id="enablePushBtn">
                     <i class="bi bi-bell"></i> Enable Push
                 </button>
-                <button class="btn btn-sm btn-outline-danger d-none" id="disablePushBtn" onclick="unsubscribeFromPush()">
+                <button class="btn btn-sm btn-outline-danger d-none" id="disablePushBtn">
                     <i class="bi bi-bell-slash"></i> Disable Push
                 </button>
             </div>
@@ -67,7 +67,7 @@ $push_subs   = function_exists('get_user_push_subscriptions')
                     <td class="text-muted small"><?= h($pref['description'] ?? '') ?></td>
                     <td>
                         <?php if ($pref['allow_frequency_override']) { ?>
-                        <select class="form-select form-select-sm" onchange="savePref('<?= h($pref['slug']) ?>', this.value, this.closest('tr').querySelector('[data-push]').checked ? 1 : 0)">
+                        <select class="form-select form-select-sm" data-pref-slug="<?= h($pref['slug']) ?>">
                             <option value="realtime" <?= $pref['frequency'] === 'realtime' ? 'selected' : '' ?>>Realtime</option>
                             <option value="daily" <?= $pref['frequency'] === 'daily' ? 'selected' : '' ?>>Daily Digest</option>
                             <option value="weekly" <?= $pref['frequency'] === 'weekly' ? 'selected' : '' ?>>Weekly Digest</option>
@@ -83,8 +83,8 @@ $push_subs   = function_exists('get_user_push_subscriptions')
                         <?php if ($pref['allow_frequency_override']) { ?>
                         <div class="form-check form-switch d-flex justify-content-center">
                             <input class="form-check-input" type="checkbox" data-push
-                                   <?= $pref['push_enabled'] ? 'checked' : '' ?>
-                                   onchange="savePref('<?= h($pref['slug']) ?>', this.closest('tr').querySelector('select').value, this.checked ? 1 : 0)">
+                                   data-pref-slug="<?= h($pref['slug']) ?>"
+                                   <?= $pref['push_enabled'] ? 'checked' : '' ?>>
                         </div>
                         <?php } else { ?>
                         <i class="bi bi-check-circle-fill text-success"></i>
@@ -127,6 +127,17 @@ $push_subs   = function_exists('get_user_push_subscriptions')
 <?php } ?>
 
 <script <?= wn_csp_nonce_attr() ?>>
+document.getElementById('enablePushBtn')?.addEventListener('click', function() { subscribeToPush(); });
+document.getElementById('disablePushBtn')?.addEventListener('click', function() { unsubscribeFromPush(); });
+document.addEventListener('change', function(e) {
+    var el = e.target.closest('[data-pref-slug]');
+    if (!el) return;
+    var row = el.closest('tr');
+    var sel = row.querySelector('select[data-pref-slug]');
+    var push = row.querySelector('[data-push]');
+    savePref(el.getAttribute('data-pref-slug'), sel ? sel.value : '', push && push.checked ? 1 : 0);
+});
+
 function savePref(slug, frequency, pushEnabled) {
     apiPost('saveNotificationPreference', {
         category_slug: slug,

@@ -74,7 +74,7 @@ $shard_id_self = $_SESSION['shard_id'] ?? '';
                     <td class="text-end">
                         <a href="index.php?page=onboarding_tours&amp;edit=<?= (int)$t['tour_id'] ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
                         <a href="index.php?page=dashboard&amp;preview_tour=<?= h(urlencode($t['slug'])) ?>" class="btn btn-sm btn-outline-primary">Preview</a>
-                        <form method="post" class="d-inline" onsubmit="return confirm('Delete this tour?');">
+                        <form method="post" class="d-inline" data-wn-confirm="Delete this tour?">
                             <input type="hidden" name="action" value="deleteOnboardingTour">
                             <input type="hidden" name="tour_id" value="<?= (int)$t['tour_id'] ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>

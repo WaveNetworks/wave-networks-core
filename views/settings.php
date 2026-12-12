@@ -300,7 +300,7 @@ $branding = get_branding();
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <strong>Updates</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="btnCheckUpdates" onclick="checkForUpdates()">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnCheckUpdates">
                     <i class="bi bi-arrow-clockwise"></i> Check for Updates
                 </button>
             </div>
@@ -353,6 +353,8 @@ $branding = get_branding();
         });
     });
 })();
+
+document.getElementById('btnCheckUpdates')?.addEventListener('click', checkForUpdates);
 
 function checkForUpdates() {
     var btn = document.getElementById('btnCheckUpdates');

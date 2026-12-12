@@ -15,7 +15,7 @@ $unread_count  = get_unread_count($user_id, $shard_id);
     <h4 class="mb-0">Notifications</h4>
     <div>
         <?php if ($unread_count > 0) { ?>
-        <button class="btn btn-sm btn-outline-secondary me-2" onclick="apiPost('markAllNotificationsRead', {}, function() { location.reload(); })">
+        <button class="btn btn-sm btn-outline-secondary me-2" id="btnMarkAllRead">
             <i class="bi bi-check-all"></i> Mark all read
         </button>
         <?php } ?>
@@ -58,7 +58,7 @@ $unread_count  = get_unread_count($user_id, $shard_id);
                     </a>
                     <?php } ?>
                     <?php if (!$is_read) { ?>
-                    <button class="ms-auto btn btn-sm btn-link text-muted p-0" onclick="markRead(this, <?= (int)$n['notification_id'] ?>)" title="Mark as read">
+                    <button class="ms-auto btn btn-sm btn-link text-muted p-0" data-mark-read="<?= (int)$n['notification_id'] ?>" title="Mark as read">
                         <i class="bi bi-check2"></i>
                     </button>
                     <?php } ?>
@@ -71,6 +71,14 @@ $unread_count  = get_unread_count($user_id, $shard_id);
 <?php } ?>
 
 <script <?= wn_csp_nonce_attr() ?>>
+document.getElementById('btnMarkAllRead')?.addEventListener('click', function() {
+    apiPost('markAllNotificationsRead', {}, function() { location.reload(); });
+});
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-mark-read]');
+    if (btn) { markRead(btn, btn.getAttribute('data-mark-read')); }
+});
+
 function markRead(btn, notifId) {
     apiPost('markNotificationRead', { notification_id: notifId }, function() {
         var item = btn.closest('.list-group-item');

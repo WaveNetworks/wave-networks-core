@@ -32,6 +32,17 @@ document.addEventListener('click', function(e) {
     }
 }, true);
 
+// data-wn-autosubmit on a select/input: submit its form on change (replaces onchange="this.form.submit()").
+document.addEventListener('change', function(e) {
+    var el = e.target;
+    if (el && el.hasAttribute && el.hasAttribute('data-wn-autosubmit') && el.form) { el.form.submit(); }
+});
+// data-wn-select-on-click on an input: select its text on click (replaces onclick="this.select()").
+document.addEventListener('click', function(e) {
+    var el = e.target;
+    if (el && el.hasAttribute && el.hasAttribute('data-wn-select-on-click') && el.select) { el.select(); }
+});
+
 /**
  * POST to the API endpoint and handle JSON response.
  *

@@ -20,11 +20,11 @@ $available_scopes = get_available_scopes();
     <p class="mb-2">This key will not be shown again. Store it somewhere safe.</p>
     <div class="input-group mb-2">
         <input type="text" class="form-control font-monospace bg-dark text-light" id="revealedKey" readonly>
-        <button class="btn btn-outline-light" type="button" onclick="copyKey()">
+        <button class="btn btn-outline-light" type="button" id="btnCopyKey">
             <i class="bi bi-clipboard"></i> Copy
         </button>
     </div>
-    <button class="btn btn-sm btn-outline-dark" onclick="document.getElementById('keyRevealAlert').classList.add('d-none')">Dismiss</button>
+    <button class="btn btn-sm btn-outline-dark" id="btnDismissKey">Dismiss</button>
 </div>
 
 <!-- Main card -->
@@ -84,7 +84,7 @@ $available_scopes = get_available_scopes();
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="createKey()">
+                <button type="button" class="btn btn-primary" id="btnCreateKey">
                     <i class="bi bi-plus-lg me-1"></i> Create Key
                 </button>
             </div>
@@ -93,7 +93,20 @@ $available_scopes = get_available_scopes();
 </div>
 
 <script <?= wn_csp_nonce_attr() ?>>
-document.addEventListener('DOMContentLoaded', function() { loadKeys(); });
+document.addEventListener('DOMContentLoaded', function() {
+    loadKeys();
+    // The scopes modal is included below this script, so bind once the page is parsed.
+    document.getElementById('btnCopyKey')?.addEventListener('click', copyKey);
+    document.getElementById('btnCreateKey')?.addEventListener('click', createKey);
+    document.getElementById('btnSaveScopes')?.addEventListener('click', saveScopes);
+    document.getElementById('btnDismissKey')?.addEventListener('click', function() {
+        document.getElementById('keyRevealAlert').classList.add('d-none');
+    });
+});
+document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.revoke-key-btn');
+    if (btn) { revokeKey(parseInt(btn.dataset.keyId, 10), btn.dataset.keyName || ''); }
+});
 
 function loadKeys() {
     apiPost('getServiceApiKeys', {}, function(resp) {
@@ -138,7 +151,7 @@ function loadKeys() {
 
             var revokeBtn = revoked
                 ? ''
-                : '<button class="btn btn-sm btn-outline-danger" onclick="revokeKey(' + k.service_key_id + ', \'' + escapeHtml(k.key_name) + '\')" title="Revoke">' +
+                : '<button class="btn btn-sm btn-outline-danger revoke-key-btn" data-key-id="' + k.service_key_id + '" data-key-name="' + escapeHtml(k.key_name) + '" title="Revoke">' +
                   '<i class="bi bi-x-circle"></i></button>';
 
             var rowClass = revoked ? 'class="table-secondary" style="opacity:0.6"' : '';

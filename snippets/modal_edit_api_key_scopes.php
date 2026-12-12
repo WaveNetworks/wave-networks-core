@@ -36,7 +36,7 @@ $available_scopes = get_available_scopes();
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="saveScopes()">
+                <button type="button" class="btn btn-primary" id="btnSaveScopes">
                     <i class="bi bi-check-lg me-1"></i> Save Scopes
                 </button>
             </div>

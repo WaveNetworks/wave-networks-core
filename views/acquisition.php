@@ -42,7 +42,7 @@ $funnel = $app !== '' ? get_acquisition_funnel($app, $from, $to, '') : [];
         <input type="hidden" name="page" value="acquisition">
         <?php if (count($apps) > 1) { ?>
         <label class="small text-muted mb-0">App</label>
-        <select name="app" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        <select name="app" class="form-select form-select-sm" style="width:auto" data-wn-autosubmit>
             <?php foreach ($apps as $a) { ?>
             <option value="<?= h($a) ?>" <?= $a === $app ? 'selected' : '' ?>><?= h($a) ?></option>
             <?php } ?>
@@ -52,7 +52,7 @@ $funnel = $app !== '' ? get_acquisition_funnel($app, $from, $to, '') : [];
         <span class="badge bg-light text-dark border"><?= h($app) ?></span>
         <?php } ?>
         <label class="small text-muted mb-0 ms-2">Range</label>
-        <select name="range" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        <select name="range" class="form-select form-select-sm" style="width:auto" data-wn-autosubmit>
             <?php foreach ([7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 365 => 'Last year'] as $rv => $rl) { ?>
             <option value="<?= (int)$rv ?>" <?= $rv === $range_days ? 'selected' : '' ?>><?= h($rl) ?></option>
             <?php } ?>
