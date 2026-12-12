@@ -62,6 +62,7 @@
          * Then the staged bundle is applied at the next screen change, never while a text
          * field has focus, so nothing typed is lost. A signed-in session survives the reload.
          */
+        var DL_FAIL_KEY = 'wn_lu_dl_fail', DOWNLOAD_FAIL_REPORT_AT = 3;
         var stale = false, staged = false, applying = false;
         document.addEventListener('wn:needs-build', function () { stale = true; });
         function typing() {
@@ -84,6 +85,7 @@
                     return LiveUpdate.sync();
                 })
                 .then(function (res) {
+                    try { localStorage.removeItem(DL_FAIL_KEY); } catch (e) {}
                     if (!res || !res.nextBundleId) { return; }
                     staged = true;
                     if (typeof LiveUpdate.getCurrentBundle !== 'function') { applyIfDue(); return; }
@@ -103,6 +105,18 @@
                     // first screen rendered. The running bundle is fine and the plugin syncs again
                     // on the next start/resume, so this is not an error report either.
                     if (/timed out|offline|not connected|network connection|could not connect|failed to fetch/i.test(msg)) { return; }
+                    // "Bundle could not be downloaded." (nokemo task #2984) is the plugin's message for
+                    // ANY failed bundle download: a dropped connection mid-download (one-off, retried on
+                    // the next start/resume) or a release whose artifact is really unreachable (every
+                    // launch). Only the second is ours to fix, so report it once it has failed on
+                    // DOWNLOAD_FAIL_REPORT_AT launches in a row; a successful sync resets the count.
+                    if (/could not be downloaded/i.test(msg)) {
+                        var n = 0;
+                        try { n = (parseInt(localStorage.getItem(DL_FAIL_KEY), 10) || 0) + 1; localStorage.setItem(DL_FAIL_KEY, String(n)); } catch (e) { n = DOWNLOAD_FAIL_REPORT_AT; }
+                        if (n < DOWNLOAD_FAIL_REPORT_AT) { return; }
+                        report('sync')(new Error(msg + ' (' + n + ' launches in a row)'));
+                        return;
+                    }
                     report('sync')(err);
                 });
         }, { once: true });
