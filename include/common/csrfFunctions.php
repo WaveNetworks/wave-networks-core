@@ -71,7 +71,17 @@ function wn_csrf_get_action_decision($method, $action, $has_session, array $h, a
     if (!in_array(strtoupper((string)$method), ['GET', 'HEAD'], true)) { return ''; }
     if (!$has_session || trim((string)$action) === '') { return ''; }
     if (in_array((string)$action, ['serveProfileImage', 'wallpaper'], true)) { return ''; }   // read-only images (pwt wallpaper: <img> from the bundled phone app)
-    return wn_csrf_decision('POST', $h, $own, $trusted);
+    $why = wn_csrf_decision('POST', $h, $own, $trusted);
+    if ($why !== '') { return $why; }
+    // A top-level GET carries no Origin, so a browser too old for Sec-Fetch-Site (Safari < 16.4)
+    // following a link from a no-referrer attacker page sends nothing at all, and the Lax cookie
+    // still rides. Our own links and XHR always send Sec-Fetch-Site or a Referer, so a signed-in
+    // GET ?action= with neither is refused (the per-session token's job, without editing every form).
+    if (trim((string)($h['sec_fetch_site'] ?? '')) === '' && trim((string)($h['origin'] ?? '')) === ''
+        && trim((string)($h['referer'] ?? '')) === '') {
+        return 'no sec-fetch-site, origin or referer';
+    }
+    return '';
 }
 
 /** The origins this request may legitimately come from: the request host and the canonical one. */

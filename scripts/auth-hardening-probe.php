@@ -130,6 +130,9 @@ $gcases = [
     ['GET',  '',         true,  ['sec_fetch_site' => 'cross-site'], true, 'cross-site GET of a page (no action)'],
     ['GET',  'serveProfileImage', true, ['sec_fetch_site' => 'cross-site'], true, 'cross-site profile image'],
     ['POST', 'editUser', true,  ['sec_fetch_site' => 'cross-site'], true, 'POST (left to wn_csrf_decision)'],
+    ['GET',  'editUser', true,  [], false, 'headerless signed-in GET ?action= (old browser, no-referrer page)'],
+    ['GET',  'editUser', true,  ['referer' => 'https://app.example/x'], true, 'own-referer GET ?action= (old browser, our link)'],
+    ['GET',  'editUser', false, [], true, 'headerless GET with no session (server-to-server)'],
 ];
 foreach ($gcases as [$m, $a, $sess, $h, $accept, $label]) {
     $ok((wn_csrf_get_action_decision($m, $a, $sess, $h, $own) === '') === $accept, "wn_csrf_get_action_decision: $label should be " . ($accept ? 'accepted' : 'refused'));
