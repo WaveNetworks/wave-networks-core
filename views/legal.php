@@ -295,7 +295,7 @@ $public_url = wn_legal_public_url($type, $app);
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 // The suggested number follows the re-acceptance box (major when people must accept again)
 // until the admin types their own.
 (function () {

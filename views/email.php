@@ -560,7 +560,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
 </div>
 <?php } /* end campaigns tab */ ?>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 var currentPage = 1;
 var totalItems = 0;
 var perPage = 50;

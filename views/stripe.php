@@ -347,7 +347,7 @@ $stripe_configured = is_stripe_configured();
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="<?= h(core_asset_url('assets/js/reports.js')) ?>"></script>
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     'use strict';
 

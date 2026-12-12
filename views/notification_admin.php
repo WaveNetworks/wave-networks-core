@@ -247,7 +247,7 @@ $vapid_configured  = !empty($vapid_pub_now);
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 // Auto-prefix bare emails (mailto:) and bare URLs/domains (https://) so the
 // browser and server don't reject schemeless input on this page.
 function wnNormalizeUrlMailto(v) {

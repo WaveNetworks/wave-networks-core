@@ -335,7 +335,7 @@ $branding = get_branding();
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function() {
     var colorPairs = [
         ['theme_color_light_picker',      'theme_color_light'],

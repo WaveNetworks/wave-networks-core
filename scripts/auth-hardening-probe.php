@@ -273,5 +273,29 @@ foreach (glob($root . '/auth/*.php') as $f) {
 }
 $ok(!preg_match('/<script(?![^>]*\bsrc=)|\son[a-z]+\s*=\s*"/i', $src('snippets/feedback.php')), 'snippets/feedback.php (in the sign-in template) has inline script');
 
+// ── 8. admin template: the same script policy on every core view except the ones still listed as pending ──
+$atpl = $src('views/template.php');
+$ok(preg_match('/<meta charset="UTF-8">\s*<\?= wn_csp_admin_meta\(\$current_page_file \?\? \'\'\) \?>/', $atpl), 'views/template.php does not emit the admin script CSP first in <head>');
+$ok(strpos($fnBody($cspf, 'wn_csp_admin_meta'), 'wn_csp_auth_meta()') !== false, 'wn_csp_admin_meta does not use the nonce-only script policy');
+$unNonced = '/<script(?![^>]*\bsrc=)(?![^>]*wn_csp_nonce_attr\(\))[^>]*>/i';
+$handler  = '/\son[a-z]+\s*=\s*["\']/i';  // anywhere, so a handler after a PHP echo in the tag or built in a JS string counts
+$pendingSrc = $fnBody($cspf, 'wn_csp_admin_pending_views');
+preg_match_all("/'([a-z_]+)'/", $pendingSrc, $pm);
+$pending = $pm[1];
+$ok(count($pending) > 0 || strpos($pendingSrc, 'return []') !== false, 'could not read wn_csp_admin_pending_views()');
+foreach (glob($root . '/views/*.php') as $f) {
+    $b = basename($f, '.php');
+    $code = (string) file_get_contents($f);
+    $code = preg_replace('#^\s*//.*$#m', '', $code);  // comments that mention <script> are not tags
+    $ok(!preg_match($unNonced, $code), "views/$b.php has an inline <script> without the CSP nonce");
+    if (in_array($b, $pending, true)) { continue; }
+    $ok(!preg_match($handler, $code), "views/$b.php has an on*= handler but is not in wn_csp_admin_pending_views() (blocked by script-src-attr)");
+    preg_match_all("#snippets/([a-z0-9_]+\.php)#i", $code, $inc);
+    foreach (array_unique($inc[1]) as $sn) {
+        $sc = $src('snippets/' . $sn);
+        $ok(!preg_match($unNonced, $sc) && !preg_match($handler, $sc), "snippets/$sn (included by views/$b.php) has an un-nonced inline script or on*= handler");
+    }
+}
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

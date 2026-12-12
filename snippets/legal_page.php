@@ -13,7 +13,7 @@ $fmt = function ($d) { return $d ? gmdate('j F Y', strtotime($d . ' UTC')) : '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($legal['title']) ?><?= $brand !== '' ? ' — ' . h($brand) : '' ?></title>
 <?php if ($v && !$legal['is_current'] && $legal['current']) { ?><link rel="canonical" href="<?= h($legal['url']) ?>"><?php } ?>
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function(){var s=null;try{s=localStorage.getItem('wn_color_mode');}catch(e){}
 var m=s||(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 document.documentElement.setAttribute('data-bs-theme',m);})();

@@ -8,8 +8,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?= wn_csp_admin_meta($current_page_file ?? '') ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>
+    <script <?= wn_csp_nonce_attr() ?>>
     (function(){var s=localStorage.getItem('wn_color_mode');
     var m=s||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
     document.documentElement.setAttribute('data-bs-theme',m);})();
@@ -379,7 +380,7 @@ if (function_exists('get_active_tour_for_user') && !empty($_SESSION['user_id']))
         // JSON_HEX_TAG/AMP/APOS/QUOT keep tour strings (welcome_body_md, step body_md, etc.)
         // from breaking out of the inline <script> — a literal "</script>" or stray quote
         // in admin-edited markdown was triggering "Unexpected token }" SyntaxErrors here.
-        echo "\n<script>window.WN_ONBOARDING = " . json_encode(
+        echo "\n<script " . wn_csp_nonce_attr() . ">window.WN_ONBOARDING = " . json_encode(
             $__payload,
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
         ) . ";</script>\n";

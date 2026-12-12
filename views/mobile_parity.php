@@ -72,7 +72,7 @@ $page_title = 'Mobile Parity';
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function(){
     var appsKnown = {};
 

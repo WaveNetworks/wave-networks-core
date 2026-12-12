@@ -306,7 +306,7 @@ $stats = get_feedback_stats();
     </div>
 </div><!-- /crDetailModal -->
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     'use strict';
 

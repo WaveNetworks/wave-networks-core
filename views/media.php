@@ -144,7 +144,7 @@ function media_human_size(int $bytes): string {
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 var replaceMediaModal = document.getElementById('replaceMediaModal');
 if (replaceMediaModal) {
     replaceMediaModal.addEventListener('show.bs.modal', function (event) {

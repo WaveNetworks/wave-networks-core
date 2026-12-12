@@ -94,7 +94,7 @@ if ($setup_pending) {
                             <input type="password" class="form-control" name="password" placeholder="Your password" required autocomplete="current-password">
                         </div>
                         <div class="col-md-6 mb-2">
-                            <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to disable two-factor authentication?')">
+                            <button type="submit" class="btn btn-outline-danger" data-wn-confirm="Are you sure you want to disable two-factor authentication?">
                                 <i class="bi bi-shield-x"></i> Disable 2FA
                             </button>
                         </div>

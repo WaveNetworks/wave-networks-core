@@ -73,7 +73,7 @@ if (!empty($_GET['edit'])) {
                             </button>
                         </form>
                         <form method="post" class="d-inline"
-                              onsubmit="return confirm('Delete this SAML provider?')">
+                              data-wn-confirm="Delete this SAML provider?">
                             <input type="hidden" name="action" value="deleteSamlProvider">
                             <input type="hidden" name="saml_provider_id" value="<?= h($sp['saml_provider_id']) ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>

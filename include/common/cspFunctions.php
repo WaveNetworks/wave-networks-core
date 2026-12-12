@@ -24,7 +24,7 @@ function wn_csp_nonce_attr() {
     return 'nonce="' . htmlspecialchars(wn_csp_nonce(), ENT_QUOTES) . '"';
 }
 
-/** The script policy for the sign-in pages (no 'unsafe-inline', no 'unsafe-eval', no inline handlers). */
+/** The script policy for the sign-in pages and converted admin pages (no 'unsafe-inline', no 'unsafe-eval', no inline handlers). */
 function wn_csp_auth_policy() {
     return "script-src 'self' 'nonce-" . wn_csp_nonce() . "' https://cdn.jsdelivr.net https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; "
          . "script-src-attr 'none'; base-uri 'self'; object-src 'none'";
@@ -34,4 +34,27 @@ function wn_csp_auth_policy() {
 /** <meta http-equiv="Content-Security-Policy"> for the sign-in template. */
 function wn_csp_auth_meta() {
     return '<meta http-equiv="Content-Security-Policy" content="' . htmlspecialchars(wn_csp_auth_policy(), ENT_QUOTES) . '">';
+}
+
+/**
+ * Admin views (views/*.php basenames) that still have inline on*="" handlers and so render WITHOUT the
+ * script policy. Every other core admin view gets it. Converting a view = move its handlers into its
+ * nonced <script> (addEventListener / delegation), then take it off this list; auth-hardening-probe
+ * fails if a view off the list has a handler or an un-nonced inline script.
+ */
+function wn_csp_admin_pending_views() {
+    return ['feedback_admin', 'email', 'error_log', 'use_cases', 'notification_admin', 'stripe', 'costs',
+            'mobile_parity', 'notification_preferences', 'api_keys', 'media', 'legal', 'notifications', 'acquisition',
+            'settings', 'onboarding_tours'];
+}
+
+/**
+ * <meta> script policy for the admin template, or '' for a view still pending or a view file that is not
+ * core's own (only core views are checked by the probe).
+ */
+function wn_csp_admin_meta($view_file) {
+    $view_file = (string) $view_file;
+    if ($view_file === '' || realpath(dirname($view_file)) !== realpath(__DIR__ . '/../../views')) { return ''; }
+    if (in_array(basename($view_file, '.php'), wn_csp_admin_pending_views(), true)) { return ''; }
+    return wn_csp_auth_meta();
 }

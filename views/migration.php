@@ -271,7 +271,7 @@ $saml_providers = db_fetch_all(db_query("SELECT slug, display_name FROM saml_pro
 </div>
 <?php } ?>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     var API = '../api/index.php';
 

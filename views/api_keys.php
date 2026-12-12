@@ -92,7 +92,7 @@ $available_scopes = get_available_scopes();
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 document.addEventListener('DOMContentLoaded', function() { loadKeys(); });
 
 function loadKeys() {

@@ -107,7 +107,7 @@ $sources = get_error_log_sources();
     </div>
 </div>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 var currentPage = 1;
 var totalItems = 0;
 var perPage = 50;

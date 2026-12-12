@@ -17,6 +17,21 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+// data-wn-confirm="Question?" on a form (submit) or a button/link (click): ask first, cancel on No.
+// Replaces onsubmit/onclick="return confirm(...)", which the admin script CSP blocks (script-src-attr 'none', nokemo task #2980).
+document.addEventListener('submit', function(e) {
+    var f = e.target;
+    if (f && f.getAttribute && f.hasAttribute('data-wn-confirm') && !confirm(f.getAttribute('data-wn-confirm'))) {
+        e.preventDefault(); e.stopImmediatePropagation();
+    }
+}, true);
+document.addEventListener('click', function(e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-wn-confirm]') : null;
+    if (el && el.tagName !== 'FORM' && !confirm(el.getAttribute('data-wn-confirm'))) {
+        e.preventDefault(); e.stopImmediatePropagation();
+    }
+}, true);
+
 /**
  * POST to the API endpoint and handle JSON response.
  *

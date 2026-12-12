@@ -221,7 +221,7 @@ $shard_id_self = $_SESSION['shard_id'] ?? '';
     </tr>
 </template>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     var body = document.getElementById('onbStepsBody');
     var tpl  = document.getElementById('onbStepTemplate');

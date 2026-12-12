@@ -161,7 +161,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
                         <label class="form-check-label" for="notify_user">Send email notification to user</label>
                     </div>
 
-                    <button type="submit" class="btn btn-warning" onclick="return confirm('Reset this user\'s password?')">
+                    <button type="submit" class="btn btn-warning" data-wn-confirm="Reset this user's password?">
                         <i class="bi bi-key me-1"></i> Reset Password
                     </button>
                 </form>
@@ -277,7 +277,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
         <div class="card mt-3">
             <div class="card-header text-danger">Danger Zone</div>
             <div class="card-body">
-                <form method="post" onsubmit="return confirm('Are you sure you want to delete this user?');">
+                <form method="post" data-wn-confirm="Are you sure you want to delete this user?">
                     <input type="hidden" name="action" value="deleteUser">
                     <input type="hidden" name="user_id" value="<?= h($user_id) ?>">
                     <button type="submit" class="btn btn-danger btn-sm w-100">Delete User</button>
@@ -457,7 +457,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
         <form method="post" class="d-inline">
             <input type="hidden" name="action" value="adminRevokeAllSessions">
             <input type="hidden" name="user_id" value="<?= h($user_id) ?>">
-            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Revoke all sessions for this user? They will be logged out everywhere.')">
+            <button type="submit" class="btn btn-sm btn-outline-danger" data-wn-confirm="Revoke all sessions for this user? They will be logged out everywhere.">
                 <i class="bi bi-box-arrow-right me-1"></i>Revoke All Sessions
             </button>
         </form>
@@ -496,7 +496,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
                                 <input type="hidden" name="action" value="adminRevokeSession">
                                 <input type="hidden" name="user_id" value="<?= h($user_id) ?>">
                                 <input type="hidden" name="device_id" value="<?= (int)$device['device_id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Revoke this session" onclick="return confirm('Revoke this session?')">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Revoke this session" data-wn-confirm="Revoke this session?">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             </form>
@@ -584,7 +584,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
                 <form method="post">
                     <input type="hidden" name="action" value="adminCancelDeletion">
                     <input type="hidden" name="user_id" value="<?= h($user_id) ?>">
-                    <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Cancel this user\'s deletion request?')">
+                    <button type="submit" class="btn btn-warning btn-sm" data-wn-confirm="Cancel this user's deletion request?">
                         <i class="bi bi-x-circle me-1"></i> Cancel Deletion Request
                     </button>
                 </form>
@@ -616,7 +616,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
                             <td class="small"><?= h($s['scheduled_for']) ?></td>
                             <td class="small"><?= $s['skip_event'] ? '<code>' . h($s['skip_event']) . '</code>' : '<span class="text-muted">—</span>' ?></td>
                             <td class="text-end">
-                                <form method="post" class="d-inline" onsubmit="return confirm('Cancel this scheduled email?')">
+                                <form method="post" class="d-inline" data-wn-confirm="Cancel this scheduled email?">
                                     <input type="hidden" name="action" value="cancelScheduledEmail">
                                     <input type="hidden" name="scheduled_id" value="<?= (int)$s['scheduled_id'] ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> Cancel</button>
@@ -650,7 +650,7 @@ $active_tab = $_GET['tab'] ?? 'profile';
                                 <?php } ?>
                             </div>
                         </div>
-                        <form method="post" onsubmit="return confirm('Unenroll from <?= h($e['campaign_slug']) ?>? Pending sends will be cancelled.')">
+                        <form method="post" data-wn-confirm="Unenroll from <?= h($e['campaign_slug']) ?>? Pending sends will be cancelled.">
                             <input type="hidden" name="action" value="cancelDripEnrollment">
                             <input type="hidden" name="user_id" value="<?= (int)$user_id ?>">
                             <input type="hidden" name="campaign_slug" value="<?= h($e['campaign_slug']) ?>">

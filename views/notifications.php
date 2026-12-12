@@ -70,7 +70,7 @@ $unread_count  = get_unread_count($user_id, $shard_id);
 </div>
 <?php } ?>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 function markRead(btn, notifId) {
     apiPost('markNotificationRead', { notification_id: notifId }, function() {
         var item = btn.closest('.list-group-item');

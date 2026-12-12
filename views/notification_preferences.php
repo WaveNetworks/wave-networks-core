@@ -126,7 +126,7 @@ $push_subs   = function_exists('get_user_push_subscriptions')
 </div>
 <?php } ?>
 
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 function savePref(slug, frequency, pushEnabled) {
     apiPost('saveNotificationPreference', {
         category_slug: slug,

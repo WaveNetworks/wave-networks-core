@@ -62,8 +62,8 @@ if (function_exists('wn_passkey_enabled') && wn_passkey_enabled() && !empty($_SE
                  scripts, and a passkey is made in a browser (Safari, Chrome, Edge) anyway. */ ?>
         <p class="small text-body-secondary mb-0" id="wn-passkey-unsupported">To add a passkey, open this page in your browser (Safari, Chrome or Edge) on your phone or computer. Then use it to sign in here and in the app.</p>
         <p class="small text-danger mt-2 mb-0 d-none" id="wn-passkey-add-error" role="alert"></p>
-        <script><?php readfile(__DIR__ . '/../assets/js/passkey.js'); ?></script>
-        <script>
+        <script <?= wn_csp_nonce_attr() ?>><?php readfile(__DIR__ . '/../assets/js/passkey.js'); ?></script>
+        <script <?= wn_csp_nonce_attr() ?>>
         (function () {
             if (!window.WnPasskey || !WnPasskey.supported()) { return; }
             document.getElementById('wn-passkey-unsupported').classList.add('d-none');
