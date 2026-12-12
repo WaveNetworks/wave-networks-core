@@ -115,8 +115,22 @@ foreach ($cases as [$m, $h, $accept, $label]) {
 }
 $ok(wn_csrf_decision('POST', ['origin' => 'https://localhost'], $own, ['https://localhost']) === '', 'wn_csrf_decision refuses a CORS-listed app origin');
 $ok(wn_csrf_decision('POST', ['origin' => 'null'], $own, ['null']) !== '', 'wn_csrf_decision lets the CORS "null" entry through for a cookie session');
-$ok(strpos($src('include/common.php'), 'wn_csrf_guard(false)') !== false, 'common.php does not call wn_csrf_guard()');
-$ok(strpos($src('include/common_api.php'), 'wn_csrf_guard(true)') !== false, 'common_api.php does not call wn_csrf_guard()');
+$ok(strpos($src('include/common.php'), 'wn_csrf_guard(false, true)') !== false, 'common.php does not call wn_csrf_guard() with GET actions held to it (1b)');
+$ok(strpos($src('include/common_api.php'), 'wn_csrf_guard(true, true)') !== false, 'common_api.php does not call wn_csrf_guard() with GET actions held to it (1b)');
+// 1b: a GET that names an action on a signed-in session is a state change ($action reads $_REQUEST).
+$gcases = [
+    ['GET',  'editUser', true,  ['sec_fetch_site' => 'cross-site'], false, 'cross-site <img> GET ?action=editUser'],
+    ['GET',  'editUser', true,  ['referer' => 'https://evil.tld/x'], false, 'foreign-referer GET ?action='],
+    ['GET',  'editUser', true,  ['sec_fetch_site' => 'same-origin'], true, 'same-origin GET ?action='],
+    ['GET',  'editUser', true,  ['sec_fetch_site' => 'none'], true, 'typed/bookmarked GET ?action='],
+    ['GET',  'editUser', false, ['sec_fetch_site' => 'cross-site'], true, 'cross-site GET with no session'],
+    ['GET',  '',         true,  ['sec_fetch_site' => 'cross-site'], true, 'cross-site GET of a page (no action)'],
+    ['GET',  'serveProfileImage', true, ['sec_fetch_site' => 'cross-site'], true, 'cross-site profile image'],
+    ['POST', 'editUser', true,  ['sec_fetch_site' => 'cross-site'], true, 'POST (left to wn_csrf_decision)'],
+];
+foreach ($gcases as [$m, $a, $sess, $h, $accept, $label]) {
+    $ok((wn_csrf_get_action_decision($m, $a, $sess, $h, $own) === '') === $accept, "wn_csrf_get_action_decision: $label should be " . ($accept ? 'accepted' : 'refused'));
+}
 $ca = $src('include/common_auth.php');
 $ok(strpos($ca, 'wn_csrf_guard(false)') !== false, 'common_auth.php does not call wn_csrf_guard() (login/logout/reset CSRF)');
 $ok(strpos($ca, "'saml_callback.php', 'oauth_callback.php'") !== false, 'common_auth.php guard does not exempt the SAML ACS / Apple form_post callbacks');

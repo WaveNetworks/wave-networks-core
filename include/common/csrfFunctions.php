@@ -59,6 +59,21 @@ function wn_csrf_decision($method, array $h, array $own, array $trusted = []) {
     return '';
 }
 
+/**
+ * Pattern 1b (task #2979): ~150 actions dispatch on $action, which definition.php reads from
+ * $_REQUEST, so a GET runs them too and <img src="…?action=editUser&…"> would ride the cookie
+ * past a POST-only check. A GET that names an action on a signed-in session is therefore held
+ * to the same rule as a POST. Read-only GET actions that are embedded on purpose stay open.
+ *
+ * @return string '' to accept, otherwise the reason it is refused
+ */
+function wn_csrf_get_action_decision($method, $action, $has_session, array $h, array $own, array $trusted = []) {
+    if (!in_array(strtoupper((string)$method), ['GET', 'HEAD'], true)) { return ''; }
+    if (!$has_session || trim((string)$action) === '') { return ''; }
+    if (in_array((string)$action, ['serveProfileImage', 'wallpaper'], true)) { return ''; }   // read-only images (pwt wallpaper: <img> from the bundled phone app)
+    return wn_csrf_decision('POST', $h, $own, $trusted);
+}
+
 /** The origins this request may legitimately come from: the request host and the canonical one. */
 function wn_csrf_own_origins() {
     $own = [];
@@ -79,17 +94,24 @@ function wn_csrf_own_origins() {
  * Stop a cross-site state-changing request before any action file runs.
  * $json: answer in the API envelope (common_api.php) instead of plain text.
  */
-function wn_csrf_guard($json = false) {
+function wn_csrf_guard($json = false, $get_actions = false) {
     if (PHP_SAPI === 'cli') { return; }
-    $why = wn_csrf_decision($_SERVER['REQUEST_METHOD'] ?? 'GET', [
+    $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $h = [
         'sec_fetch_site' => $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '',
         'origin'         => $_SERVER['HTTP_ORIGIN'] ?? '',
         'referer'        => $_SERVER['HTTP_REFERER'] ?? '',
-    ], wn_csrf_own_origins(), function_exists('wn_cors_origins') ? wn_cors_origins() : []);
+    ];
+    $own     = wn_csrf_own_origins();
+    $trusted = function_exists('wn_cors_origins') ? wn_cors_origins() : [];
+    $why = wn_csrf_decision($method, $h, $own, $trusted);
+    if ($why === '' && $get_actions) {
+        $why = wn_csrf_get_action_decision($method, $_GET['action'] ?? '', !empty($_SESSION['user_id']), $h, $own, $trusted);
+    }
     if ($why === '') { return; }
 
-    error_log('wn_csrf_guard: refused cross-site ' . ($_SERVER['REQUEST_METHOD'] ?? '') . ' action='
-        . substr(preg_replace('/[^A-Za-z0-9_]/', '', (string)($_POST['action'] ?? '')), 0, 64) . ' (' . $why . ')');
+    error_log('wn_csrf_guard: refused cross-site ' . $method . ' action='
+        . substr(preg_replace('/[^A-Za-z0-9_]/', '', (string)($_REQUEST['action'] ?? '')), 0, 64) . ' (' . $why . ')');
     if (!headers_sent()) { http_response_code(403); }
     $msg = 'This request came from another site and was refused. Reload the page and try again.';
     if ($json) {

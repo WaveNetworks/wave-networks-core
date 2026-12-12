@@ -64,7 +64,7 @@ if (function_exists('get_or_create_device') && !$__wn_service_only) {
 // A device token or a service key is its own credential: no cookie, nothing to forge. A call
 // with no signed-in session (a marketing site's public form) has nothing to ride either.
 if (function_exists('wn_csrf_guard') && !$_DEVICE_TOKEN_AUTH && !$_SERVICE_API_KEY && !empty($_SESSION['user_id'])) {
-    wn_csrf_guard(true);
+    wn_csrf_guard(true, true);
 }
 
 // 7. definition.php

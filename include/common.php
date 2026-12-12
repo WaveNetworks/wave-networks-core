@@ -101,7 +101,7 @@ if (php_sapi_name() !== 'cli' && function_exists('get_or_create_device')) {
 // A device token carries its own credential, so the bundled client is never checked here.
 if (php_sapi_name() !== 'cli' && function_exists('wn_csrf_guard')
     && !(function_exists('wn_device_token') && wn_device_token() !== '')) {
-    wn_csrf_guard(false);
+    wn_csrf_guard(false, true);   // true: a cross-site GET ?action= is refused too (1b)
 }
 
 // 7. definition.php
