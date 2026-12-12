@@ -263,6 +263,13 @@ foreach (glob($root . '/auth/*.php') as $f) {
     if (basename($f) !== 'template.php' && strpos($code, "template.php'") === false) { continue; }  // own HTML, not under the policy
     $ok(!preg_match('/<script(?![^>]*\bsrc=)(?![^>]*wn_csp_nonce_attr\(\))[^>]*>/i', $code), 'auth/' . basename($f) . ' has an inline <script> without the CSP nonce');
     $ok(!preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $code), 'auth/' . basename($f) . ' has an inline on*= handler (blocked by script-src-attr)');
+    // snippets the page includes render under the same policy (legal_agree.php on register was missed once)
+    preg_match_all("#snippets/([a-z0-9_]+\.php)#i", $code, $inc);
+    foreach (array_unique($inc[1]) as $sn) {
+        $sc = $src('snippets/' . $sn);
+        $ok(!preg_match('/<script(?![^>]*\bsrc=)(?![^>]*wn_csp_nonce_attr\(\))[^>]*>/i', $sc) && !preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $sc),
+            "snippets/$sn (included by auth/" . basename($f) . ') has an un-nonced inline script or on*= handler');
+    }
 }
 $ok(!preg_match('/<script(?![^>]*\bsrc=)|\son[a-z]+\s*=\s*"/i', $src('snippets/feedback.php')), 'snippets/feedback.php (in the sign-in template) has inline script');
 

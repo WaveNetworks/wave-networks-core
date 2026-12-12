@@ -25,8 +25,8 @@ if (function_exists('wn_passkey_enabled') && wn_passkey_enabled()) {
         <p class="small text-danger mt-2 mb-0 d-none" id="wn-passkey-error" role="alert"></p>
     </form>
 </div>
-<script><?php readfile(__DIR__ . '/../assets/js/passkey.js'); ?></script>
-<script>
+<script <?= wn_csp_nonce_attr() ?>><?php readfile(__DIR__ . '/../assets/js/passkey.js'); ?></script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     var box = document.getElementById('wn-passkey-signin');
     if (!window.WnPasskey || !WnPasskey.supported()) return;

@@ -24,7 +24,7 @@ $__legal_id = 'agree_terms';
     <input type="hidden" name="legal_version_ids" value="<?= (int) $__legal_t['version_id'] ?>,<?= (int) $__legal_p['version_id'] ?>">
     <?php } ?>
 </div>
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     // The submit button comes after this snippet in the form: wire it once the page is parsed.
     var go = function () {
