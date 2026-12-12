@@ -87,6 +87,12 @@ jobs:
         run: php scripts/auth-hardening-probe.php
         working-directory: admin
 
+      # The same fixes run against real code on in-memory SQLite: TOTP replay, owner/agent
+      # protection, token revoke + idle expiry, stale session privileges (task #2980).
+      - name: Test auth hardening behaviour
+        run: php tests/auth-hardening-test.php
+        working-directory: admin
+
       # Service keys from the environment / p3sig sealed cache (include/common/runtimeSecretFunctions.php):
       # opt-in, env > cache > config.php, never DB credentials / $app_secret / $hiddenhash, and a
       # signed refresh against a mock p3sig. DB-free.

@@ -98,7 +98,9 @@ legacy_runner_skipped.
 never an admin-UI toggle, never an API action. An agent (automation) account is never owner. A gate that
 needs a person calls `wn_is_human_session()`; owner-only calls `wn_is_owner_session()`
 (include/common/ownerFunctions.php): both read the DB, and refuse service-key requests and agent accounts.
-Test: `php tests/owner-gate-test.php`.
+Test: `php tests/owner-gate-test.php`. The #2980 sign-in fixes (TOTP replay, owner/agent protection,
+token revoke + idle expiry, stale session privileges) run on in-memory SQLite in
+`php tests/auth-hardening-test.php` (needs composer install; deploy.yml runs it).
 
 ## Shard routing architecture
 Main DB (wncore_main): auth only. user table holds user_id, email,
