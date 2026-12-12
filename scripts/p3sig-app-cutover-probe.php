@@ -37,7 +37,8 @@ $wrap1 = function ($secret) use ($point) {
     $ct = openssl_encrypt($secret, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, $aad, 16);
     return base64_encode($aad . $ct . $tag);
 };
-$vals = ['DB_PASSWORD' => 'pw-' . bin2hex(random_bytes(4)), 'STRIPE_SECRET_KEY' => 'sk-x', 'CHILD_DB_PASS' => 'cp'];
+// Values long and unlikely enough that a base64 key or temp path in the output cannot contain one by chance ('cp' and 'sk-x' did, a flaky FAIL).
+$vals = ['DB_PASSWORD' => 'pw-' . bin2hex(random_bytes(8)), 'STRIPE_SECRET_KEY' => 'sk-test-' . bin2hex(random_bytes(8)), 'CHILD_DB_PASS' => 'cp-' . bin2hex(random_bytes(8))];
 $bk = random_bytes(32); $bn = random_bytes(24);
 $oldBundle = ['v' => 1, 'wraps' => [$sid => $wrap1($bk)], 'nonce' => base64_encode($bn),
     'ct' => base64_encode(sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(json_encode($vals), 'p3sig-bundle-v1', $bn, $bk))];
