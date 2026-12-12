@@ -138,7 +138,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                         <button type="submit" class="btn btn-sm btn-primary">
                             <i class="bi bi-check-lg"></i> Save
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="testEmail()">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-em-act="testEmail">
                             <i class="bi bi-send"></i> Test
                         </button>
                     </div>
@@ -153,7 +153,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h6 class="mb-0"><i class="bi bi-person-check me-1"></i> Allowed Senders</h6>
-                <button class="btn btn-sm btn-primary" onclick="showAddSender()">
+                <button class="btn btn-sm btn-primary" data-em-act="showAddSender">
                     <i class="bi bi-plus"></i> Add
                 </button>
             </div>
@@ -179,11 +179,11 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                                 <?php if ($s['is_default']) { ?>
                                 <span class="badge bg-success">Default</span>
                                 <?php } else { ?>
-                                <button class="btn btn-sm btn-outline-secondary" onclick="setDefault(<?= (int)$s['sender_id'] ?>)">Set</button>
+                                <button class="btn btn-sm btn-outline-secondary" data-em-act="setDefault" data-id="<?= (int)$s['sender_id'] ?>">Set</button>
                                 <?php } ?>
                             </td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-outline-danger" onclick="deleteSender(<?= (int)$s['sender_id'] ?>, '<?= h($s['email_address']) ?>')">
+                                <button class="btn btn-sm btn-outline-danger" data-em-act="deleteSender" data-id="<?= (int)$s['sender_id'] ?>" data-email="<?= h($s['email_address']) ?>">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </td>
@@ -195,7 +195,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
 
             <!-- Inline add form (hidden by default) -->
             <div class="card-footer d-none" id="addSenderForm">
-                <form onsubmit="addSender(event)">
+                <form data-em-submit="addSender">
                     <div class="row g-2 align-items-end">
                         <div class="col-sm-5 col-12">
                             <label class="form-label small">Email <span class="text-danger">*</span></label>
@@ -281,7 +281,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                 <span class="badge bg-success"><?= $stats['sent_today'] ?> sent today</span>
                 <span class="badge bg-danger"><?= $stats['failed'] ?> failed</span>
                 <span class="badge bg-info"><?= $stats['sent_hour'] ?>/hr</span>
-                <select class="form-select form-select-sm" id="queueFilter" onchange="loadQueue()" style="width: auto;">
+                <select class="form-select form-select-sm" id="queueFilter" style="width: auto;">
                     <option value="">All</option>
                     <option value="queued">Queued</option>
                     <option value="sent">Sent</option>
@@ -312,8 +312,8 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
     <div class="card-footer d-flex justify-content-between align-items-center" id="queuePagination">
         <span id="queueInfo" class="text-muted small"></span>
         <div>
-            <button class="btn btn-sm btn-outline-secondary" id="prevPage" onclick="changePage(-1)" disabled>&laquo; Prev</button>
-            <button class="btn btn-sm btn-outline-secondary" id="nextPage" onclick="changePage(1)">Next &raquo;</button>
+            <button class="btn btn-sm btn-outline-secondary" id="prevPage" data-em-act="changePage" data-dir="-1" disabled>&laquo; Prev</button>
+            <button class="btn btn-sm btn-outline-secondary" id="nextPage" data-em-act="changePage" data-dir="1">Next &raquo;</button>
         </div>
     </div>
 </div>
@@ -327,7 +327,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h6 class="mb-0"><i class="bi bi-file-earmark-text me-1"></i> Templates</h6>
-                <button class="btn btn-sm btn-primary" onclick="newTemplate()"><i class="bi bi-plus"></i> New</button>
+                <button class="btn btn-sm btn-primary" data-em-act="newTemplate"><i class="bi bi-plus"></i> New</button>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -337,7 +337,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                         <tr><td colspan="4" class="text-muted text-center py-3">No templates yet — create one to start sending drip emails.</td></tr>
                         <?php } ?>
                         <?php foreach ($email_templates as $t) { ?>
-                        <tr style="cursor:pointer" onclick="loadTemplate(<?= (int)$t['template_id'] ?>)">
+                        <tr style="cursor:pointer" data-em-act="loadTemplate" data-id="<?= (int)$t['template_id'] ?>">
                             <td><?= h($t['name']) ?></td>
                             <td><code class="small"><?= h($t['slug']) ?></code></td>
                             <td><span class="badge bg-light text-dark"><?= h($t['body_format']) ?></span></td>
@@ -354,7 +354,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card">
             <div class="card-header"><h6 class="mb-0" id="templateEditorTitle">Template editor</h6></div>
             <div class="card-body">
-                <form id="templateForm" onsubmit="saveTemplate(event)">
+                <form id="templateForm" data-em-submit="saveTemplate">
                     <input type="hidden" name="template_id" id="tpl_id" value="0">
                     <div class="row mb-3">
                         <div class="col-md-7">
@@ -385,18 +385,18 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                         <div class="col-md-8">
                             <label class="form-label">Available variables</label>
                             <div id="tpl_vars" class="small">
-                                <code class="me-1" onclick="insertVar('{{first_name}}')" style="cursor:pointer">{{first_name}}</code>
-                                <code class="me-1" onclick="insertVar('{{last_name}}')" style="cursor:pointer">{{last_name}}</code>
-                                <code class="me-1" onclick="insertVar('{{email}}')" style="cursor:pointer">{{email}}</code>
-                                <code class="me-1" onclick="insertVar('{{site_name}}')" style="cursor:pointer">{{site_name}}</code>
-                                <code class="me-1" onclick="insertVar('{{user_id}}')" style="cursor:pointer">{{user_id}}</code>
+                                <code class="me-1" data-em-act="insertVar" data-var="{{first_name}}" style="cursor:pointer">{{first_name}}</code>
+                                <code class="me-1" data-em-act="insertVar" data-var="{{last_name}}" style="cursor:pointer">{{last_name}}</code>
+                                <code class="me-1" data-em-act="insertVar" data-var="{{email}}" style="cursor:pointer">{{email}}</code>
+                                <code class="me-1" data-em-act="insertVar" data-var="{{site_name}}" style="cursor:pointer">{{site_name}}</code>
+                                <code class="me-1" data-em-act="insertVar" data-var="{{user_id}}" style="cursor:pointer">{{user_id}}</code>
                             </div>
                         </div>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Save</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="sendTestForCurrent()"><i class="bi bi-send"></i> Send test to me</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger ms-auto d-none" id="tpl_delete_btn" onclick="deleteCurrentTemplate()"><i class="bi bi-trash"></i> Delete</button>
+                        <button type="button" class="btn btn-sm btn-outline-info" data-em-act="sendTestForCurrent"><i class="bi bi-send"></i> Send test to me</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-auto d-none" id="tpl_delete_btn" data-em-act="deleteCurrentTemplate"><i class="bi bi-trash"></i> Delete</button>
                     </div>
                 </form>
             </div>
@@ -420,7 +420,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h6 class="mb-0"><i class="bi bi-broadcast me-1"></i> Campaigns</h6>
-                <button class="btn btn-sm btn-primary" onclick="newCampaign()"><i class="bi bi-plus"></i> New</button>
+                <button class="btn btn-sm btn-primary" data-em-act="newCampaign"><i class="bi bi-plus"></i> New</button>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -430,7 +430,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                         <tr><td colspan="4" class="text-muted text-center py-3">No campaigns yet.</td></tr>
                         <?php } ?>
                         <?php foreach ($drip_campaigns as $c) { ?>
-                        <tr style="cursor:pointer" onclick='loadCampaign(<?= (int)$c['campaign_id'] ?>, <?= json_encode($c, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'>
+                        <tr style="cursor:pointer" data-em-act="loadCampaign" data-id="<?= (int)$c['campaign_id'] ?>" data-campaign="<?= h(json_encode($c)) ?>">
                             <td>
                                 <?= h($c['name']) ?>
                                 <div class="small text-muted"><?= (int)$c['active_enrollments'] ?> active</div>
@@ -456,7 +456,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card mb-3">
             <div class="card-header"><h6 class="mb-0" id="campaignEditorTitle">Campaign editor</h6></div>
             <div class="card-body">
-                <form id="campaignForm" onsubmit="saveCampaign(event)">
+                <form id="campaignForm" data-em-submit="saveCampaign">
                     <input type="hidden" name="campaign_id" id="cmp_id" value="0">
                     <div class="row mb-3">
                         <div class="col-md-7">
@@ -491,7 +491,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
                     </div>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Save</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger ms-auto d-none" id="cmp_delete_btn" onclick="deleteCurrentCampaign()"><i class="bi bi-trash"></i> Delete</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-auto d-none" id="cmp_delete_btn" data-em-act="deleteCurrentCampaign"><i class="bi bi-trash"></i> Delete</button>
                     </div>
                 </form>
             </div>
@@ -500,7 +500,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
         <div class="card" id="cmp_steps_card" style="display:none;">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h6 class="mb-0"><i class="bi bi-list-ol me-1"></i> Steps</h6>
-                <button class="btn btn-sm btn-primary" onclick="addStep()"><i class="bi bi-plus"></i> Add step</button>
+                <button class="btn btn-sm btn-primary" data-em-act="addStep"><i class="bi bi-plus"></i> Add step</button>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -515,7 +515,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
 <!-- Step editor modal-ish row template -->
 <div id="stepEditor" class="card mt-3" style="display:none;">
     <div class="card-body">
-        <form onsubmit="saveStep(event)">
+        <form data-em-submit="saveStep">
             <input type="hidden" name="step_id" id="step_id" value="0">
             <input type="hidden" name="campaign_id" id="step_campaign_id" value="0">
             <div class="row g-2">
@@ -553,7 +553,7 @@ $trigger_events   = function_exists('list_email_trigger_events')   ? list_email_
             </div>
             <div class="d-flex gap-2 mt-3">
                 <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Save step</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideStepEditor()">Cancel</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-em-act="hideStepEditor">Cancel</button>
             </div>
         </form>
     </div>
@@ -698,15 +698,17 @@ function loadSteps(cid) {
             return;
         }
         var html = '';
+        stepsById = {};
         rows.forEach(function(s) {
+            stepsById[s.step_id] = s;
             html += '<tr>';
             html += '<td>' + s.step_order + '</td>';
             html += '<td>' + s.delay_minutes + ' min</td>';
             html += '<td><code class="small">' + escHtml(s.template_slug) + '</code></td>';
             html += '<td>' + (s.send_condition_event ? '<code class="small">' + escHtml(s.send_condition_event) + '</code>' : '<span class="text-muted">—</span>') + '</td>';
             html += '<td class="text-end">';
-            html += '<button class="btn btn-sm btn-outline-secondary me-1" onclick=\'editStep(' + JSON.stringify(s) + ')\'><i class="bi bi-pencil"></i></button>';
-            html += '<button class="btn btn-sm btn-outline-danger" onclick="deleteStep(' + s.step_id + ')"><i class="bi bi-trash"></i></button>';
+            html += '<button class="btn btn-sm btn-outline-secondary me-1" data-em-act="editStep" data-id="' + parseInt(s.step_id, 10) + '"><i class="bi bi-pencil"></i></button>';
+            html += '<button class="btn btn-sm btn-outline-danger" data-em-act="deleteStep" data-id="' + parseInt(s.step_id, 10) + '"><i class="bi bi-trash"></i></button>';
             html += '</td></tr>';
         });
         tbody.innerHTML = html;
@@ -821,10 +823,10 @@ function loadQueue() {
                 html += '<td class="small">' + escHtml(item.sent_at || '—') + '</td>';
                 html += '<td class="text-end">';
                 if (item.status === 'failed') {
-                    html += '<button class="btn btn-sm btn-outline-warning me-1" onclick="retryEmail(' + item.queue_id + ')"><i class="bi bi-arrow-clockwise"></i></button>';
+                    html += '<button class="btn btn-sm btn-outline-warning me-1" data-em-act="retryEmail" data-id="' + parseInt(item.queue_id, 10) + '"><i class="bi bi-arrow-clockwise"></i></button>';
                 }
                 if (item.status === 'queued' || item.status === 'failed') {
-                    html += '<button class="btn btn-sm btn-outline-danger" onclick="deleteEmail(' + item.queue_id + ')"><i class="bi bi-trash"></i></button>';
+                    html += '<button class="btn btn-sm btn-outline-danger" data-em-act="deleteEmail" data-id="' + parseInt(item.queue_id, 10) + '"><i class="bi bi-trash"></i></button>';
                 }
                 html += '</td>';
                 html += '</tr>';
@@ -869,8 +871,47 @@ function escHtml(str) {
     return div.innerHTML;
 }
 
+var stepsById = {};
+
+// One delegated listener instead of on*= handlers (nonce-only script CSP)
+document.addEventListener('click', function(e) {
+    var el = e.target.closest('[data-em-act]');
+    if (!el) return;
+    var id = parseInt(el.dataset.id || '0', 10);
+    switch (el.dataset.emAct) {
+        case 'testEmail': testEmail(); break;
+        case 'showAddSender': showAddSender(); break;
+        case 'setDefault': setDefault(id); break;
+        case 'deleteSender': deleteSender(id, el.dataset.email || ''); break;
+        case 'changePage': changePage(parseInt(el.dataset.dir, 10)); break;
+        case 'newTemplate': newTemplate(); break;
+        case 'loadTemplate': loadTemplate(id); break;
+        case 'sendTestForCurrent': sendTestForCurrent(); break;
+        case 'deleteCurrentTemplate': deleteCurrentTemplate(); break;
+        case 'insertVar': insertVar(el.dataset.var); break;
+        case 'newCampaign': newCampaign(); break;
+        case 'loadCampaign': loadCampaign(id, JSON.parse(el.dataset.campaign || '{}')); break;
+        case 'deleteCurrentCampaign': deleteCurrentCampaign(); break;
+        case 'addStep': addStep(); break;
+        case 'editStep': if (stepsById[id]) editStep(stepsById[id]); break;
+        case 'deleteStep': deleteStep(id); break;
+        case 'hideStepEditor': hideStepEditor(); break;
+        case 'retryEmail': retryEmail(id); break;
+        case 'deleteEmail': deleteEmail(id); break;
+    }
+});
+
+document.addEventListener('submit', function(e) {
+    var f = e.target.closest('form[data-em-submit]');
+    if (!f) return;
+    var fn = { addSender: addSender, saveTemplate: saveTemplate, saveCampaign: saveCampaign, saveStep: saveStep }[f.dataset.emSubmit];
+    if (fn) fn(e);
+});
+
 // Load queue on page load (only on the settings tab — table only exists there)
 document.addEventListener('DOMContentLoaded', function() {
+    var qf = document.getElementById('queueFilter');
+    if (qf) qf.addEventListener('change', function() { loadQueue(); });
     if (document.getElementById('queueTable')) loadQueue();
 });
 </script>
