@@ -76,10 +76,15 @@ def nokemo(action, **params):
 SHELL_RE = re.compile(r'\b(exec|system|shell_exec|passthru|popen|proc_open)\s*\((.*)')
 INCLUDE_RE = re.compile(r'\b(include|include_once|require|require_once|move_uploaded_file|file_put_contents|unlink|readfile|fopen)\b\s*\(?(.*)')
 REQ_RE = re.compile(r'\$_(GET|POST|REQUEST|COOKIE|FILES)\b|php://input')
-BIND_RE = re.compile(r'_prepared\s*\(.*\[[^\]]*\bsanitize\s*\(', re.S)
+BIND_RE = re.compile(r'_prepared\s*\([^;]*?\[[^\]]*\bsanitize\s*\(')  # one statement, not a span across the file
 LIKE_RE = re.compile(r"""['"]%['"]\s*\.\s*\$\w+(?:\[[^\]]+\])?\s*\.\s*['"]%['"]""")
 LIKE_ESC_RE = re.compile(r"addcslashes|str_replace\(\s*\[?\s*['\"]\\\\?%|like_escape|escape_like", re.I)
 PDO_RE = re.compile(r'\bnew\s+PDO\s*\(')
+# A PDO the app's sanitize()/addslashes() SQL can reach: a shared handle, or a file that escapes by hand.
+# Others (prepared-only reads, connection tests) cannot be hit by NO_BACKSLASH_ESCAPES (#2975 pattern 5).
+PDO_SHARED_RE = re.compile(r'(\$(db|child_db|conn)\b|\$GLOBALS\s*\[|\$this->pdo|self::)\s*=\s*$')
+ESCAPES_BY_HAND_RE = re.compile(r'\b(sanitize|addslashes)\s*\(')
+PDO_HARNESS_RE = re.compile(r'(^|/)(tests?|install)/|(^|/)setup_check\.php$|(^|/)scripts/[^/]*(probe|test)[^/]*\.php$')
 CLI_GUARD_RE = re.compile(r"PHP_SAPI|php_sapi_name\s*\(|\$argv|STDIN|defined\(\s*['\"]STDIN", re.I)
 DENY_RE = re.compile(r'Require\s+all\s+denied|Deny\s+from\s+all', re.I)
 SECRETS = [
@@ -94,6 +99,24 @@ SECRETS = [
 SECRET_SKIP = re.compile(r'\.(example|sample|dist|md|lock)$|\.(example|sample|dist)\.|/(docs?|tests?|fixtures?)/|-example\.', re.I)
 WEAK_SECRETS = {'password in config'}  # a candidate for the agent passes, not a HIGH on its own
 TMP_NAME_RE = re.compile(r"\$_FILES\s*\[[^\]]+\]\s*\[\s*['\"]tmp_name['\"]\s*\]")
+# Task #2979 account-takeover patterns, so they can't come back:
+#  1 a session started with PHP's default cookie (no SameSite/HttpOnly/Secure), or a bootstrap that starts a
+#    session and dispatches actions without core's wn_csrf_guard();
+#  2 request input pasted into a flash/error message (rendered as a toast), or a showToast that inserts its
+#    message as HTML with no escaping;
+#  3 an action that writes user.email on the session alone (no confirm step, no admin edit, not anonymising);
+#  4 an emailed link built from the Host header (use core wn_public_origin()).
+SESSION_START_RE = re.compile(r'\bsession_start\s*\(')
+COOKIE_FLAGS_RE = re.compile(r'samesite|session_set_cookie_params|wn_session_|wn_harden_session_cookie|init_session_storage|(require|include)\w*\s*\(?[^;]*common', re.I)
+BOOTSTRAP_RE = re.compile(r'(^|/)include/common(_api)?\.php$')
+FLASH_RE = re.compile(r"""\$_SESSION\s*\[\s*['"](error|success|warning|info)\w*['"]\s*\]\s*\.?=|\$errs\s*\[[^\]]*\]\s*=""")
+FLASH_REQ_RE = re.compile(r"""\.\s*(\w+\s*\(\s*)*(\(string\)\s*)?\$_(GET|POST|REQUEST)\b|\$_(GET|POST|REQUEST)\s*\[[^\]]*\]\s*\)*\s*\.""")
+FLASH_SAFE_RE = re.compile(r'\b(h|htmlspecialchars|htmlentities|intval)\s*\(|\(int\)')
+EMAIL_WRITE_RE = re.compile(r"""UPDATE\s+`?user`?\s+SET\b[^;]*?\bemail\s*=""", re.I | re.S)
+EMAIL_WRITE_OK_RE = re.compile(r'is_confirmed|anonym|wn_protected_account|is_admin|gdpr|erase', re.I)
+MAIL_SEND_RE = re.compile(r'\b(queue_email|send_email|wn_send_\w*mail|wn_queue_\w*|sendmail|mail)\s*\(|->send\s*\(|PHPMailer')
+TOAST_DEF_RE = re.compile(r'function\s+showToast\b|showToast\s*[:=]\s*function')
+TOAST_ESC_RE = re.compile(r'function\s+esc\w*\s*\(|escapeHtml|textContent|createTextNode|opts\.html')
 
 
 def walk(root, exts):
@@ -189,6 +212,23 @@ def static_scan(root):
                 add('file-path-from-request', HIGH, path, i, l)
             if LIKE_RE.search(l) and not LIKE_ESC_RE.search('\n'.join(lines[max(0, i - 6):i + 1])):
                 add('like-wildcards-unescaped', MED, path, i, l)
+            if SESSION_START_RE.search(l) and not COOKIE_FLAGS_RE.search('\n'.join(lines[max(0, i - 40):i])) \
+                    and not PDO_HARNESS_RE.search(r) and not re.search(r'(^|/)include/actions/', r):
+                add('session-default-cookie-flags', MED, path, i, l)
+            m = FLASH_RE.search(l)
+            if m and FLASH_REQ_RE.search(l[m.end():]) and not FLASH_SAFE_RE.search(l[m.end():]):
+                add('flash-message-request-input', HIGH, path, i, l)
+            if 'HTTP_HOST' in l and re.search(r'://', '\n'.join(lines[max(0, i - 2):i + 2])) and MAIL_SEND_RE.search(src):
+                add('email-link-from-host-header', HIGH if re.search(r'token|reset|confirm|verify|hash', src, re.I) else MED,
+                    path, i, l)
+        if BOOTSTRAP_RE.search(r) and SESSION_START_RE.search(src) and re.search(r'actions', src) \
+                and 'wn_csrf_guard' not in src:
+            add('bootstrap-without-csrf-guard', HIGH, path, 1, f'{r} starts a session and runs actions without wn_csrf_guard()')
+        if re.search(r'(^|/)include/actions/', r):
+            for m in EMAIL_WRITE_RE.finditer(src):
+                ln = src.count('\n', 0, m.start()) + 1
+                if not EMAIL_WRITE_OK_RE.search('\n'.join(lines[max(0, ln - 40):ln + 2])):
+                    add('email-change-without-confirmation', HIGH, path, ln, lines[ln - 1])
         for m in BIND_RE.finditer(src):
             stmt = src[m.start():src.find(';', m.end()) + 1]
             if re.search(r'\?', stmt):
@@ -196,9 +236,15 @@ def static_scan(root):
         for m in PDO_RE.finditer(src):
             win = src[max(0, m.start() - 1500):m.end() + 1500]
             ln = src.count('\n', 0, m.start()) + 1
+            before = src[src.rfind('\n', 0, m.start()) + 1:m.start()]
+            # Skip: test/probe/installer harnesses (installers are #2971), sqlite, and 'new PDO(' as text.
+            if PDO_HARNESS_RE.search(r) or 'sqlite:' in src[m.end():m.end() + 80] \
+                    or before.count("'") % 2 or before.count('"') % 2 or re.match(r'\s*(\*|//|#)', before):
+                continue
             if 'utf8mb4' not in win:
                 add('pdo-without-utf8mb4', MED, path, ln, lines[ln - 1])
-            if 'NO_BACKSLASH_ESCAPES' not in win and 'sql_mode' not in win:
+            if 'NO_BACKSLASH_ESCAPES' not in win and 'sql_mode' not in win \
+                    and (PDO_SHARED_RE.search(before.rstrip() + ' ') or ESCAPES_BY_HAND_RE.search(src)):
                 add('pdo-without-sql-mode-pin', MED, path, ln, lines[ln - 1])
         # Web exposure: deployed non-page dirs and installers.
         if top in ('scripts', 'tools', 'tests', 'test', 'bin', 'cli') and not denied(root, os.path.dirname(r)) \
@@ -208,6 +254,13 @@ def static_scan(root):
                 and not denied(root, os.path.dirname(r), os.path.basename(r)) \
                 and not CLI_GUARD_RE.search(src[:3000]):
             add('web-installer-reachable', HIGH, path, 1, f'{r} is a web installer not denied by a static .htaccess')
+    for path in walk(root, {'.js'}):
+        if path.endswith('.min.js'):
+            continue
+        src = read(path)
+        if TOAST_DEF_RE.search(src) and re.search(r'insertAdjacentHTML|innerHTML', src) and not TOAST_ESC_RE.search(src):
+            ln = src.count('\n', 0, TOAST_DEF_RE.search(src).start()) + 1
+            add('toast-inserts-unescaped-html', HIGH, path, ln, f'{rel(path)} showToast inserts its message as HTML unescaped')
     for path in walk(root, set()):
         r = rel(path)
         if SECRET_SKIP.search('/' + r) or os.path.getsize(path) > 2_000_000:
@@ -236,7 +289,9 @@ def fkey(f, repo):
 
 CANARY_EXPECT = {'sql-request-input-in-raw-sql', 'shell-request-input', 'file-path-from-request',
                  'like-wildcards-unescaped', 'sanitize-and-bind-double-escape', 'pdo-without-utf8mb4',
-                 'pdo-without-sql-mode-pin', 'web-reachable-script', 'web-installer-reachable', 'secret-committed'}
+                 'pdo-without-sql-mode-pin', 'web-reachable-script', 'web-installer-reachable', 'secret-committed',
+                 'session-default-cookie-flags', 'flash-message-request-input', 'email-link-from-host-header',
+                 'bootstrap-without-csrf-guard', 'email-change-without-confirmation', 'toast-inserts-unescaped-html'}
 
 
 def plant_canary():
@@ -248,10 +303,18 @@ def plant_canary():
             "exec('convert ' . $_POST['file']);\ninclude $_GET['page'] . '.php';\n"
             "child_db_query_prepared(\"UPDATE t SET a = ? WHERE b = 1\", [sanitize($_POST['a'], SQL)]);\n"
             "child_db_query_prepared(\"SELECT * FROM t WHERE n LIKE ?\", ['%' . $q . '%']);\n"),
-        'include/db.php': "<?php\n$pdo = new PDO($dsn, $user, $pass);\n",
+        'include/db.php': "<?php\n$db = new PDO($dsn, $user, $pass);\n",
         'tools/rebuild.php': "<?php\nrebuild_everything();\n",
         'install/index.php': "<?php\nrun_installer();\n",
         'config/keys.txt': 'AKIA' + 'Q' * 16 + '\n',
+        'include/common.php': "<?php\nsession_start();\nforeach (glob(__DIR__ . '/actions/*.php') as $f) include $f;\n",
+        'include/actions/memberActions/profileActions.php': (
+            "<?php\n$_SESSION['error'] = 'Unknown scope ' . $_POST['scopes'];\n"
+            "db_query(\"UPDATE user SET email = '$s_email' WHERE user_id = '$uid'\");\n"),
+        'include/common/mailFunctions.php': (
+            "<?php\n$link = 'https://' . $_SERVER['HTTP_HOST'] . '/auth/reset.php?token=' . $token;\n"
+            "queue_email($to, 'Reset', $link);\n"),
+        'assets/js/toast.js': "function showToast(message, type) {\n  c.insertAdjacentHTML('beforeend', '<div>' + message + '</div>');\n}\n",
         'include/upload.php': "<?php\nmove_uploaded_file($_FILES['f']['tmp_name'], $dir . '/' . $_FILES['f']['name']);\n",
     }
     for rel, body in files.items():
