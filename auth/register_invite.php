@@ -38,7 +38,7 @@ ob_start();
     <div class="row mb-3">
         <div class="col">
             <label for="first_name" class="form-label">First Name</label>
-            <input type="text" class="form-control" id="first_name" name="first_name" value="">
+            <input type="text" class="form-control" id="first_name" name="first_name" value=""<?= function_exists('wn_registration_requires_first_name') && wn_registration_requires_first_name() ? ' required autocomplete="given-name"' : '' ?>>
         </div>
         <div class="col">
             <label for="last_name" class="form-label">Last Name</label>

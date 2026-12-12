@@ -39,8 +39,21 @@ function wn_registration_validate(array $in, $mode) {
     if (!valid_password($in['password'] ?? ''))                   { $errs['password'] = 'Password must be at least 8 characters.'; }
     if (($in['password'] ?? '') !== ($in['confirm_password'] ?? '')) { $errs['confirm'] = 'Passwords do not match.'; }
     if (empty($in['agree_terms']))                                { $errs['terms'] = 'You must agree to the Terms of Service and Privacy Policy.'; }
+    if (wn_registration_requires_first_name() && trim((string)($in['first_name'] ?? '')) === '') {
+        $errs['first_name'] = 'Please add your first name.';
+    }
 
     return $errs;
+}
+
+/**
+ * An app that needs a member's first name (e.g. it is spoken in generated media) defines
+ * WN_REQUIRE_FIRST_NAME true in its auth AND api bootstraps, before core is included. Web
+ * sign-up, invite sign-up and the phone's deviceRegister then refuse an empty first name.
+ * Social sign-in can still arrive without a name: the app must ask for it where it is needed.
+ */
+function wn_registration_requires_first_name() {
+    return defined('WN_REQUIRE_FIRST_NAME') && WN_REQUIRE_FIRST_NAME;
 }
 
 /**

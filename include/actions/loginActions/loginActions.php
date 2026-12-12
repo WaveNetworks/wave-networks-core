@@ -296,6 +296,9 @@ if (($action ?? null) == 'registerInvite') {
     if (!valid_email($email))       { $errs['email'] = 'Valid email is required.'; }
     if (!valid_password($password))  { $errs['password'] = 'Password must be at least 8 characters.'; }
     if ($password !== $confirm)      { $errs['confirm'] = 'Passwords do not match.'; }
+    if ($first_name === '' && function_exists('wn_registration_requires_first_name') && wn_registration_requires_first_name()) {
+        $errs['first_name'] = 'Please add your first name.';
+    }
 
     if (count($errs) <= 0) {
         // Hashed at rest (migration main/5.9); a raw row written by older child code still matches.
