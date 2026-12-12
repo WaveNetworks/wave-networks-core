@@ -231,6 +231,8 @@ $ok(strpos($ex, "hash_equals(\$row['challenge'], hash('sha256', \$verifier))") !
     'deviceOAuthExchange does not bind the code to the app\'s verifier (PKCE)');
 $ok(strpos($ex, 'used_at IS NULL') !== false && strpos($ex, 'rowCount()') !== false, 'a phone sign-in code can be spent twice');
 $ok(strpos($fnBody($of, 'oauth_device_handoff'), 'INTERVAL 5 MINUTE') !== false, 'a phone sign-in code lives longer than 5 minutes');
+$ok(strpos($fnBody($of, 'oauth_device_handoff'), '<meta name="referrer" content="no-referrer">') !== false,
+    'the phone hand-off page can send its code-bearing URL as a Referer (.htaccess overrides the header)');
 $hcp = $fnBody($of, 'oauth_handle_callback_page');
 $dso = $fnBody($of, 'oauth_device_scheme_ok');
 $ok(strpos($hcp, "\$opts['device_scheme']") !== false && strpos($hcp, "\$_GET['scheme']") === false
@@ -243,7 +245,7 @@ $ok(strpos($hcp, "(\$opts['device_return'] ?? 'scheme') === 'https'") !== false 
 $arp = $fnBody($of, 'oauth_app_return_page');
 $ok(strpos($arp, "preg_match('/^[0-9a-f]{48}$/', \$code)") !== false && strpos($arp, 'oauth_device_scheme_ok($scheme)') !== false
     && strpos($arp, "\$opts['device_scheme']") !== false && strpos($arp, "\$_GET['scheme']") === false
-    && strpos($arp, "header('Cache-Control: no-store')") !== false && strpos($arp, "header('Referrer-Policy: no-referrer')") !== false,
+    && strpos($arp, "header('Cache-Control: no-store')") !== false && strpos($arp, '<meta name="referrer" content="no-referrer">') !== false,
     'auth/app-return.php can echo a non-code value, take its scheme from the URL, or be cached/leak a Referer');
 $ok(strpos((string)@file_get_contents($root . '/auth/app-return.php'), 'oauth_app_return_page(') !== false,
     'auth/app-return.php missing or not oauth_app_return_page()');

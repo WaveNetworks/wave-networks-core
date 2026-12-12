@@ -400,6 +400,7 @@ function oauth_app_return_page($opts = []) {
     if (!$ok) { http_response_code(400); }
     ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><?php /* .htaccess sets its own Referrer-Policy header over ours */ ?>
 <title><?= $ok ? 'Signed in' : 'Sign-in link incomplete' ?></title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:48px 24px;color:#1f1f1f">
 <?php if ($ok): ?>
@@ -440,6 +441,7 @@ function oauth_device_handoff($user, $method) {
     header('Referrer-Policy: no-referrer');
     ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><?php /* .htaccess sets its own Referrer-Policy header over ours */ ?>
 <title>Signed in</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:48px 24px;color:#1f1f1f">
 <h1 style="font-size:1.4rem">You're signed in</h1>
