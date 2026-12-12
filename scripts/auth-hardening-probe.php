@@ -11,6 +11,9 @@
  *   1. Sign-in lockout per account and per IP (wn_login_throttle_refusal) on login, deviceLogin and
  *      verify2FA; at most WN_2FA_MAX_TRIES codes per pending sign-in; a TOTP code is spent once
  *      used (totp_verify_login + user.totp_last_step).
+ *   6. SAML: allowed email domains per provider; an existing account signs in only when linked to
+ *      the provider + NameID (else the emailed-code link); responses must answer our request ID;
+ *      assertion IDs are spent once.
  *   #2979 1c: wn_csrf_guard() in both bootstraps refuses a cross-site POST; enable2FA is POST-only
  *      and never replaces a live secret.
  *
@@ -176,6 +179,27 @@ $ok(is_array($pv) && empty($pv['is_admin']) && empty($pv['is_owner']) && !empty(
 foreach (['include/common.php', 'include/common_api.php', 'include/common_auth.php'] as $f) {
     $ok(strpos($src($f), 'wn_refresh_session_privileges()') !== false, "$f does not re-check role flags each request");
 }
+
+// ── 6. SAML: no takeover by an asserted email, no unsolicited or replayed response ──
+if (!defined('WN_SAML_RQ_COOKIE')) {
+    $saml = $src('include/common/samlFunctions.php');
+    eval('?>' . preg_replace('/^use .*;$/m', '', $saml));
+}
+$pr = ['allowed_email_domains' => 'uw.edu, @Example.org'];
+$ok(saml_email_domain_allowed($pr, 'a@uw.edu') && saml_email_domain_allowed($pr, 'a@med.uw.edu') && saml_email_domain_allowed($pr, 'a@EXAMPLE.org'),
+    'SAML domain allow-list refuses an allowed domain or subdomain');
+$ok(!saml_email_domain_allowed($pr, 'a@evil.com') && !saml_email_domain_allowed($pr, 'a@notuw.edu') && !saml_email_domain_allowed($pr, 'uw.edu'),
+    'SAML domain allow-list lets a foreign domain through');
+$ok(saml_email_domain_allowed(['allowed_email_domains' => ''], 'a@any.com'), 'SAML empty allow-list should mean any domain');
+$cb = $src('auth/saml_callback.php');
+$ok(strpos($cb, 'saml_remember_request(') !== false && strpos($cb, 'getLastRequestID()') !== false, 'SAML login does not remember its request ID');
+$ok(preg_match('/processResponse\(\$request_id\)/', $cb) && strpos($cb, 'saml_take_request_id(') !== false, 'SAML ACS accepts unsolicited responses (processResponse without a request ID)');
+$ok(strpos($cb, 'saml_claim_assertion(') !== false, 'SAML ACS does not refuse a replayed assertion');
+$ok(strpos($cb, 'saml_email_domain_allowed(') !== false, 'SAML ACS has no email domain allow-list');
+$ok(strpos($cb, 'oauth_provider = ? AND oauth_id = ?') !== false && strpos($cb, 'oauth_link_pending') !== false,
+    'SAML ACS signs in an existing account by email alone (must be linked by provider + NameID, else emailed-code link)');
+$ok(!preg_match('/get_user_by_email\([^)]*\);\s*\n\s*if \(\$user\)/', $cb), 'SAML ACS still logs in whatever account matches the asserted email');
+$ok(strpos($src('db_migrations/main/7.4.sql'), 'saml_assertion_seen') !== false, 'main/7.4 does not add saml_assertion_seen');
 
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

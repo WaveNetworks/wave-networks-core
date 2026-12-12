@@ -26,7 +26,10 @@ if (isset($_GET['login'])) {
 
     $settings = build_saml_settings($provider);
     $auth = new SamlAuth($settings);
-    $auth->login(); // Redirects to IdP — does not return
+    // Stay here long enough to remember the request ID: the ACS only accepts a response to it.
+    $sso_url = $auth->login(null, [], false, false, true);
+    saml_remember_request($slug, $auth->getLastRequestID());
+    header('Location: ' . $sso_url);
     exit;
 }
 
@@ -45,7 +48,15 @@ if (isset($_GET['acs']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $settings = build_saml_settings($provider);
     $auth = new SamlAuth($settings);
 
-    $auth->processResponse();
+    // Only a response to a request THIS browser started (InResponseTo checked by the library);
+    // an unsolicited / IdP-initiated POST has no cookie and is refused (task #2980 item 6).
+    $request_id = saml_take_request_id($slug);
+    if ($request_id === null) {
+        $_SESSION['error'] = 'That sign-in was not started here. Please choose your institution again.';
+        header('Location: login.php');
+        exit;
+    }
+    $auth->processResponse($request_id);
     $errors = $auth->getErrors();
 
     if (!empty($errors) || !$auth->isAuthenticated()) {
@@ -66,18 +77,58 @@ if (isset($_GET['acs']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // ─── USER MATCHING / REGISTRATION (mirrors oauth_callback.php) ─────────
+    // A captured response cannot be posted twice.
+    if (!saml_claim_assertion($slug, $auth->getLastAssertionId(), $auth->getLastAssertionNotOnOrAfter())) {
+        error_log("SAML ACS replay refused (provider=$slug)");
+        $_SESSION['error'] = 'SAML authentication failed. Please try again.';
+        header('Location: login.php');
+        exit;
+    }
 
-    $user = get_user_by_email($userData['email']);
+    if (!saml_email_domain_allowed($provider, $userData['email'])) {
+        error_log("SAML ACS email domain not allowed (provider=$slug)");
+        $_SESSION['error'] = $provider['display_name'] . ' cannot sign in addresses at that email domain.';
+        header('Location: login.php');
+        exit;
+    }
+
+    // ─── USER MATCHING / REGISTRATION (mirrors oauthFunctions.php) ─────────
+    // Only an account already linked to THIS provider + NameID signs in. An email match alone
+    // is not proof (any IdP admin can assert any address): it waits on an emailed code.
+
+    $s_provider = 'saml:' . $slug;
+    $s_name_id  = (string)$userData['name_id'];
+    $linked = $s_name_id === '' ? false
+        : db_fetch(db_query_prepared("SELECT user_id FROM user WHERE oauth_provider = ? AND oauth_id = ? LIMIT 1", [$s_provider, $s_name_id]));
+    $user = $linked ? get_user((int)$linked['user_id']) : null;
+
+    if (!$user && ($existing = get_user_by_email($userData['email']))) {
+        if ($s_name_id === '' || !function_exists('wn_login_code_enabled') || !wn_login_code_enabled()) {
+            $_SESSION['error'] = 'An account already uses ' . $userData['email'] . '. Sign in with your password, then link '
+                               . $provider['display_name'] . ' from your account security page.';
+            header('Location: login.php');
+            exit;
+        }
+        $_SESSION['oauth_link_pending'] = [
+            'user_id'  => (int)$existing['user_id'],
+            'provider' => $s_provider,
+            'oauth_id' => $s_name_id,
+            'refresh'  => '',
+            'expires'  => time() + 60 * (defined('WN_LOGIN_CODE_TTL_MIN') ? WN_LOGIN_CODE_TTL_MIN : 15),
+        ];
+        $err = wn_login_code_request($userData['email']);
+        $_SESSION['login_code_email'] = $userData['email'];
+        if ($err) {
+            $_SESSION['error'] = $err;
+        } else {
+            $_SESSION['success'] = 'You already have an account with ' . $userData['email'] . '. To connect '
+                                 . $provider['display_name'] . ', enter the code we just emailed you. You only do this once.';
+        }
+        header('Location: code.php');
+        exit;
+    }
 
     if ($user) {
-        // Existing user — link SAML if not already linked
-        if (!$user['oauth_provider']) {
-            // Bound, never interpolated (security #2975): name_id comes from the IdP's assertion.
-            db_query_prepared("UPDATE user SET oauth_provider = ?, oauth_id = ? WHERE user_id = ?",
-                              ['saml:' . $slug, (string)$userData['name_id'], (int)$user['user_id']]);
-        }
-
         // Check 2FA
         if ($user['totp_enabled']) {
             $_SESSION['2fa_pending'] = true;

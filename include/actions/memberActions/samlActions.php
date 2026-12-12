@@ -27,6 +27,8 @@ if (($action ?? null) == 'saveSamlProvider') {
     $want_assertions_signed = isset($_POST['want_assertions_signed']) ? 1 : 0;
     $want_nameid_encrypted  = isset($_POST['want_nameid_encrypted']) ? 1 : 0;
     $authn_context     = trim($_POST['authn_context'] ?? '');
+    // Which email domains this IdP may assert (task #2980 item 6); empty = any.
+    $allowed_email_domains = strtolower(trim(preg_replace('/[\s,;]+/', ', ', $_POST['allowed_email_domains'] ?? ''), ', '));
 
     if (!$display_name)  { $errs['name'] = 'Display name is required.'; }
     if (!$slug)          { $errs['slug'] = 'URL slug is required.'; }
@@ -61,6 +63,7 @@ if (($action ?? null) == 'saveSamlProvider') {
         $s_aln     = sanitize($attr_last_name, SQL);
         $s_adn     = sanitize($attr_display_name, SQL);
         $s_authn   = sanitize($authn_context, SQL);
+        $s_domains = sanitize($allowed_email_domains, SQL);
 
         if ($saml_provider_id) {
             db_query("UPDATE saml_provider SET
@@ -77,17 +80,18 @@ if (($action ?? null) == 'saveSamlProvider') {
                 attr_display_name = '$s_adn',
                 want_assertions_signed = '$want_assertions_signed',
                 want_nameid_encrypted = '$want_nameid_encrypted',
-                authn_context = '$s_authn'
+                authn_context = '$s_authn',
+                allowed_email_domains = '$s_domains'
                 WHERE saml_provider_id = '$saml_provider_id'");
             $_SESSION['success'] = 'SAML provider updated.';
         } else {
             db_query("INSERT INTO saml_provider
                 (display_name, slug, idp_entity_id, idp_sso_url, idp_slo_url, idp_x509_cert,
                  sp_entity_id, attr_email, attr_first_name, attr_last_name, attr_display_name,
-                 want_assertions_signed, want_nameid_encrypted, authn_context, is_enabled)
+                 want_assertions_signed, want_nameid_encrypted, authn_context, allowed_email_domains, is_enabled)
                 VALUES ('$s_name', '$s_slug', '$s_entity', '$s_sso', '$s_slo', '$s_cert',
                         '$s_sp', '$s_ae', '$s_afn', '$s_aln', '$s_adn',
-                        '$want_assertions_signed', '$want_nameid_encrypted', '$s_authn', 0)");
+                        '$want_assertions_signed', '$want_nameid_encrypted', '$s_authn', '$s_domains', 0)");
             $_SESSION['success'] = 'SAML provider added.';
         }
     } else {

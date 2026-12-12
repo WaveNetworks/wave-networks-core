@@ -212,6 +212,14 @@ if (!empty($_GET['edit'])) {
                 <small class="form-text text-muted">Comma-separated if multiple. Leave default for standard password auth.</small>
             </div>
 
+            <div class="mb-3">
+                <label for="allowed_email_domains" class="form-label">Allowed email domains</label>
+                <input type="text" class="form-control" id="allowed_email_domains" name="allowed_email_domains"
+                       placeholder="uw.edu, example.org"
+                       value="<?= h($editing['allowed_email_domains'] ?? '') ?>">
+                <small class="form-text text-muted">Only addresses at these domains (and their subdomains) can sign in through this provider. Leave empty to allow any. An existing account is only signed in once it has been linked to this provider; the first time, the person confirms with a code sent to their email.</small>
+            </div>
+
             <button type="submit" class="btn btn-primary">
                 <?= $editing ? 'Update Provider' : 'Add Provider' ?>
             </button>

@@ -147,3 +147,64 @@ function extract_saml_user_attributes($auth, $provider) {
         'session_index' => $auth->getSessionIndex(),
     ];
 }
+
+// ─── Takeover / replay guards (nokemo task #2980 item 6) ────────────────────
+
+/** Cookie that ties an IdP response to the sign-in THIS browser started (the session cookie is
+ *  SameSite=Lax, so it does not come back on the IdP's cross-site POST to the ACS). */
+define('WN_SAML_RQ_COOKIE', 'wn_saml_rq');
+
+/** Remember the AuthnRequest ID we just sent for $slug (10 minutes). */
+function saml_remember_request($slug, $request_id) {
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+          || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    setcookie(WN_SAML_RQ_COOKIE, $slug . '|' . $request_id, [
+        'expires'  => time() + 600,
+        'path'     => '/',
+        'secure'   => $https,
+        'httponly' => true,
+        'samesite' => $https ? 'None' : 'Lax',
+    ]);
+}
+
+/** The request ID this browser is waiting on for $slug, or null (unsolicited response). Spent once read. */
+function saml_take_request_id($slug) {
+    $raw = (string)($_COOKIE[WN_SAML_RQ_COOKIE] ?? '');
+    setcookie(WN_SAML_RQ_COOKIE, '', ['expires' => time() - 3600, 'path' => '/']);
+    $parts = explode('|', $raw, 2);
+    if (count($parts) !== 2 || $parts[0] !== (string)$slug || !preg_match('/^[A-Za-z0-9_\-]{8,128}$/', $parts[1])) return null;
+    return $parts[1];
+}
+
+/** Domains an IdP may assert (lowercase, no "@"); [] = any. */
+function saml_allowed_domains($provider) {
+    $list = preg_split('/[\s,;]+/', strtolower((string)($provider['allowed_email_domains'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+    return array_values(array_unique(array_map(function ($d) { return ltrim($d, '@.'); }, $list)));
+}
+
+/** Is $email's domain one this provider may assert (exact or a subdomain)? */
+function saml_email_domain_allowed($provider, $email) {
+    $allowed = saml_allowed_domains($provider);
+    if (!$allowed) return true;
+    $at = strrpos((string)$email, '@');
+    if ($at === false) return false;
+    $domain = strtolower(substr($email, $at + 1));
+    foreach ($allowed as $d) {
+        if ($domain === $d || substr($domain, -strlen($d) - 1) === '.' . $d) return true;
+    }
+    return false;
+}
+
+/**
+ * Record an accepted assertion ID. False = seen before (a replay) or it could not be recorded,
+ * so the caller refuses the sign-in (fail closed).
+ */
+function saml_claim_assertion($slug, $assertion_id, $not_on_or_after) {
+    $assertion_id = (string)$assertion_id;
+    if ($assertion_id === '' || strlen($assertion_id) > 191) return false;
+    $exp = (int)$not_on_or_after > time() ? (int)$not_on_or_after : time() + 3600;
+    if (mt_rand(1, 50) === 1) { db_query("DELETE FROM saml_assertion_seen WHERE expires_at < NOW()"); }
+    $r = db_query_prepared("INSERT IGNORE INTO saml_assertion_seen (assertion_id, provider_slug, expires_at) VALUES (?, ?, FROM_UNIXTIME(?))",
+                           [$assertion_id, (string)$slug, $exp]);
+    return $r && $r->rowCount() === 1;
+}
