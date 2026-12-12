@@ -31,6 +31,10 @@
  *    'cache_file' => '/home/…/p3sig/cache.enc',      // `p3sig keyserver seal` output
  *    'keyservers' => [['id' => '…', 'url' => 'https://…/v1/unwrap'], …],
  *    'refresh_after' => 3600]
+ * With an opaque app id from the p3sig Apps page (a + 24 hex) the every-minute cron pulls
+ * the published cache.enc itself (getAppBundle, v2 request signed by the app key; replaced
+ * atomically only when its sha256 matches; 'pull' => false turns it off). A hand-named app
+ * keeps the file `p3sig keyserver seal` placed.
  * cache.enc is encrypted to the key servers' TPM keys, so the files on this host open
  * nothing alone. On a cold start one worker asks a key server for the bundle key, then
  * keeps the values in a shmop segment (mode 0600) encrypted with p3sig-shm.key from the
@@ -271,8 +275,11 @@ function wn_p3sig_refresh() {
     $cfg = wn_p3sig_config();
     if (!$cfg) { return ['ok' => false, 'count' => 0, 'error' => 'p3sig is not configured (config/p3sig.php)']; }
     if ($cfg['keyserver_mode']) {
-        // cache.enc is placed by `p3sig keyserver seal` until p3sig serves app bundles.
-        return ['ok' => true, 'count' => 0, 'error' => ''];
+        // Phase B: an app with an opaque id (a + 24 hex, from the p3sig Apps page) pulls its
+        // published cache.enc. A hand-named app (e.g. the pilot) keeps the file
+        // `p3sig keyserver seal` placed.
+        if (!wn_p3sig_app_bundle_pullable($cfg)) { return ['ok' => true, 'count' => 0, 'error' => '']; }
+        return wn_p3sig_app_bundle_pull($cfg);
     }
     $sk = wn_p3sig_machine_key($cfg);
     if ($sk === null) { return ['ok' => false, 'count' => 0, 'error' => 'machine key unusable (see error log)']; }
@@ -326,6 +333,109 @@ function wn_p3sig_refresh() {
 }
 
 // ─── key-server mode ─────────────────────────────────────────────────────────
+
+/**
+ * Phase B (p3sig task #2983): the host pulls its cache.enc from p3sig with its app key, so a
+ * re-publish on the p3sig Apps page reaches the host without anyone copying a file.
+ * Only for an opaque app id (a + 24 hex); 'pull' => false in config/p3sig.php turns it off.
+ */
+function wn_p3sig_app_bundle_pullable($cfg) {
+    return !empty($cfg['keyserver_mode']) && ($cfg['pull'] ?? true) !== false
+        && preg_match('/^a[0-9a-f]{24}$/', (string) ($cfg['app_id'] ?? ''));
+}
+
+/** sha256 hex of p3sig's canonical body (requestSig.php p3sig_request_body_hash). */
+function wn_p3sig_request_body_hash(array $form) {
+    unset($form['signature'], $form['signature_pq'], $form['device_sig']);
+    $f = [];
+    foreach ($form as $k => $v) { $f[(string) $k] = (string) $v; }
+    ksort($f, SORT_STRING);
+    $s = '';
+    foreach ($f as $k => $v) { $s .= strlen($k) . ':' . $k . ',' . strlen($v) . ':' . $v . ','; }
+    return hash('sha256', $s);
+}
+
+/**
+ * The signed getAppBundle form (v2 request signature, principal = app id):
+ *   p3sig/v2|getAppBundle|<app_id>|<ts>|<nonce>|<sha256(body)>|<host>
+ * $have = sha256 hex of the cache.enc held ('' = none). $ts/$nonce only for tests.
+ */
+function wn_p3sig_app_bundle_form($cfg, $sk, $have, $ts = null, $nonce = null) {
+    $host  = strtolower((string) parse_url($cfg['url'], PHP_URL_HOST));
+    $ts    = (string) ($ts ?? time());
+    $nonce = $nonce ?? rtrim(strtr(base64_encode(random_bytes(18)), '+/', '-_'), '=');
+    $form  = ['action' => 'getAppBundle', 'app_id' => (string) $cfg['app_id'], 'ts' => $ts, 'sig_v' => '2', 'nonce' => $nonce];
+    if ($have !== '') { $form['have'] = $have; }
+    $msg = 'p3sig/v2|getAppBundle|' . $form['app_id'] . '|' . $ts . '|' . $nonce . '|' . wn_p3sig_request_body_hash($form) . '|' . $host;
+    $form['signature'] = base64_encode(sodium_crypto_sign_detached($msg, $sk));
+    return $form;
+}
+
+/**
+ * Judge p3sig's answer (decoded JSON). Returns [bundle string | null (unchanged), error | null].
+ * The bundle is taken only when it is this app's, its sha256 is the one p3sig names and it is
+ * a cache.enc with at least one key-server wrap.
+ */
+function wn_p3sig_app_bundle_accept($cfg, $j, $have) {
+    if (!is_array($j)) { return [null, 'unexpected response']; }
+    if (!empty($j['error'])) { return [null, is_array($j['error']) ? implode('; ', $j['error']) : (string) $j['error']]; }
+    $r = $j['results'] ?? null;
+    if (!is_array($r) || ($r['app_id'] ?? '') !== (string) $cfg['app_id'] || !preg_match('/^[0-9a-f]{64}$/', (string) ($r['sha256'] ?? ''))) {
+        return [null, 'answer is not for this app'];
+    }
+    if (!empty($r['unchanged'])) {
+        return $have !== '' && hash_equals($have, $r['sha256']) ? [null, null] : [null, 'unchanged, but not the cache.enc held here'];
+    }
+    $b = $r['bundle'] ?? null;
+    if (!is_string($b) || !hash_equals($r['sha256'], hash('sha256', $b))) { return [null, 'bundle does not match its sha256']; }
+    $d = json_decode($b, true);
+    if (!is_array($d) || empty($d['wraps']) || !is_array($d['wraps'])) { return [null, 'bundle is not a cache.enc'] ; }
+    return [$b, null];
+}
+
+/**
+ * Pull and atomically replace cache.enc; on any failure the old file stays. After a new
+ * bundle the memory copy is marked stale (values kept as the fallback), so the next request
+ * unlocks the new one. $post is for tests: fn(url, form) => [HTTP code, body].
+ */
+function wn_p3sig_app_bundle_pull($cfg, $post = null) {
+    $file = $cfg['cache_file'];
+    $have = is_file($file) ? hash_file('sha256', $file) : '';
+    $sk = wn_p3sig_machine_key($cfg);
+    if ($sk === null) { return ['ok' => false, 'count' => 0, 'error' => 'app key unusable (see error log)']; }
+    $form = wn_p3sig_app_bundle_form($cfg, $sk, $have);
+    sodium_memzero($sk);
+    $post = $post ?? function ($url, $form) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($form), CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_USERAGENT => 'wn-core-p3sig/1',
+        ]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return [$body === false ? 0 : $code, $body];
+    };
+    [$code, $body] = $post($cfg['url'], $form);
+    $j = is_string($body) ? json_decode($body, true) : null;
+    if ($code !== 200) {
+        $e = is_array($j) && !empty($j['error']) ? ': ' . (is_array($j['error']) ? implode('; ', $j['error']) : $j['error']) : '';
+        return ['ok' => false, 'count' => 0, 'error' => "p3sig bundle pull failed (HTTP $code)$e"];
+    }
+    [$bundle, $err] = wn_p3sig_app_bundle_accept($cfg, $j, $have);
+    if ($err !== null) { return ['ok' => false, 'count' => 0, 'error' => 'p3sig: ' . $err]; }
+    if ($bundle === null) { return ['ok' => true, 'count' => 0, 'error' => '', 'changed' => false]; }
+    $tmp = $file . '.tmp' . getmypid();
+    if (@file_put_contents($tmp, $bundle) === false || !@chmod($tmp, 0600) || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        return ['ok' => false, 'count' => 0, 'error' => 'could not write ' . $file];
+    }
+    $shm_key = wn_p3sig_shm_key($cfg);
+    $st = $shm_key === null ? null : wn_p3sig_shm_read($shm_key);
+    if ($st) { wn_p3sig_shm_write($shm_key, ['vals' => $st['vals'], 'refresh_after' => 0]); }
+    $n = json_decode($bundle, true);
+    return ['ok' => true, 'count' => count($n['wraps']), 'error' => '', 'changed' => true];
+}
 
 /** The 32-byte key that encrypts the memory copy; made on first use next to key_file. */
 function wn_p3sig_shm_key($cfg) {

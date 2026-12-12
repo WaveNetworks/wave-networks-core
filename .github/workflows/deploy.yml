@@ -94,6 +94,12 @@ jobs:
         run: php scripts/runtime-secrets-probe.php
         working-directory: admin
 
+      # Phase B (p3sig #2983): the host pulls its cache.enc with its app key (getAppBundle, v2
+      # request signature); only a matching, own-app cache.enc replaces the file. DB-free.
+      - name: Check p3sig app bundle pull
+        run: php scripts/p3sig-app-bundle-probe.php
+        working-directory: admin
+
       # Pure-PHP X-Wing (ML-KEM-768 + X25519) and p3sig seal v2 open (include/common/xwingFunctions.php),
       # the post-quantum key-server reply: p3sig's frozen Go vectors + libsodium.js seals, corruptions
       # refused, and wn_p3sig_ks_unlock against a mock PQ key server and a pre-PQ one (400 → X25519).
