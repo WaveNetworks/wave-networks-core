@@ -200,7 +200,7 @@ function oauth_handle_callback_page($opts = []) {
             $scheme    = (string)($opts['device_scheme'] ?? '');
             $challenge = strtolower((string)($_GET['challenge'] ?? ''));
             if (!preg_match('/^[a-z][a-z0-9.+-]{2,40}$/', $scheme) || in_array($scheme, ['http', 'https', 'javascript', 'data', 'file', 'about', 'blob', 'intent'], true)) {
-                $_SESSION['error'] = 'This app cannot sign in with ' . ucfirst((string)$_GET['provider']) . ' yet.';
+                $_SESSION['error'] = 'This app cannot sign in with that provider yet.';  // never request input in a flash (#2979)
                 header('Location: login.php');
                 exit;
             }
