@@ -97,6 +97,14 @@ Console → App integrity; the upload key's fingerprint is the WRONG one).
 - On a device: `adb shell pm get-app-links <package>` shows `verified`; on iOS the link
   opens the app from Notes. This part needs a real phone.
 
+### Status
+
+- Step 1 (core) is built: `oauth_handle_callback_page(['device_scheme' => …, 'device_return' => 'https'])`
+  sends the code to the sibling `auth/app-return.php?c=…` (same origin, relative link);
+  `oauth_app_return_page(['device_scheme' => …])` renders that page (48-hex code only, else 400 "start
+  again"; scheme fallback; no-store, no-referrer, noindex). `oauth_device_scheme_ok()` is the one scheme
+  rule for both. child-app ships `auth/app-return.php`; no app has opted in yet.
+
 ### Order
 
 Core page + opt-in (1) → contactswipe first (largest user base, has the phone harness)

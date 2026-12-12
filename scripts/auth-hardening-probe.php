@@ -232,9 +232,21 @@ $ok(strpos($ex, "hash_equals(\$row['challenge'], hash('sha256', \$verifier))") !
 $ok(strpos($ex, 'used_at IS NULL') !== false && strpos($ex, 'rowCount()') !== false, 'a phone sign-in code can be spent twice');
 $ok(strpos($fnBody($of, 'oauth_device_handoff'), 'INTERVAL 5 MINUTE') !== false, 'a phone sign-in code lives longer than 5 minutes');
 $hcp = $fnBody($of, 'oauth_handle_callback_page');
+$dso = $fnBody($of, 'oauth_device_scheme_ok');
 $ok(strpos($hcp, "\$opts['device_scheme']") !== false && strpos($hcp, "\$_GET['scheme']") === false
-    && strpos($hcp, "'javascript'") !== false && strpos($hcp, "'https'") !== false,
+    && strpos($hcp, 'oauth_device_scheme_ok(') !== false
+    && strpos($dso, "'javascript'") !== false && strpos($dso, "'https'") !== false && strpos($dso, "'intent'") !== false,
     'the phone return scheme can come from the URL or be a web/script scheme');
+// https return (App Links / Universal Links): opt-in per app page, and app-return.php leaks nothing
+$ok(strpos($hcp, "(\$opts['device_return'] ?? 'scheme') === 'https'") !== false && strpos($hcp, "\$_GET['return']") === false,
+    'the https phone return is not an opt-in of the app\'s page');
+$arp = $fnBody($of, 'oauth_app_return_page');
+$ok(strpos($arp, "preg_match('/^[0-9a-f]{48}$/', \$code)") !== false && strpos($arp, 'oauth_device_scheme_ok($scheme)') !== false
+    && strpos($arp, "\$opts['device_scheme']") !== false && strpos($arp, "\$_GET['scheme']") === false
+    && strpos($arp, "header('Cache-Control: no-store')") !== false && strpos($arp, "header('Referrer-Policy: no-referrer')") !== false,
+    'auth/app-return.php can echo a non-code value, take its scheme from the URL, or be cached/leak a Referer');
+$ok(strpos((string)@file_get_contents($root . '/auth/app-return.php'), 'oauth_app_return_page(') !== false,
+    'auth/app-return.php missing or not oauth_app_return_page()');
 
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

@@ -199,7 +199,7 @@ function oauth_handle_callback_page($opts = []) {
         if (!empty($_GET['device'])) {
             $scheme    = (string)($opts['device_scheme'] ?? '');
             $challenge = strtolower((string)($_GET['challenge'] ?? ''));
-            if (!preg_match('/^[a-z][a-z0-9.+-]{2,40}$/', $scheme) || in_array($scheme, ['http', 'https', 'javascript', 'data', 'file', 'about', 'blob', 'intent'], true)) {
+            if (!oauth_device_scheme_ok($scheme)) {
                 $_SESSION['error'] = 'This app cannot sign in with that provider yet.';  // never request input in a flash (#2979)
                 header('Location: login.php');
                 exit;
@@ -209,7 +209,11 @@ function oauth_handle_callback_page($opts = []) {
                 header('Location: login.php');
                 exit;
             }
-            $_SESSION['oauth_device'] = ['scheme' => $scheme, 'challenge' => $challenge, 'expires' => time() + 1800];
+            // device_return 'https' (docs/phone-signin-app-links.md): the code goes back through this
+            // app's auth/app-return.php, which a verified App Link / Universal Link opens in the app.
+            // Only the app's page turns it on, once its binary handles that link; default = scheme.
+            $return = (($opts['device_return'] ?? 'scheme') === 'https') ? 'https' : 'scheme';
+            $_SESSION['oauth_device'] = ['scheme' => $scheme, 'challenge' => $challenge, 'return' => $return, 'expires' => time() + 1800];
         }
         oauth_redirect(strtolower((string)$_GET['provider']));
         header('Location: login.php');
@@ -368,6 +372,51 @@ function oauth_device_pending() {
 }
 
 /**
+ * A phone app's return scheme (its own, declared by its page): never a web, script or intent scheme.
+ */
+function oauth_device_scheme_ok($scheme) {
+    return is_string($scheme) && preg_match('/^[a-z][a-z0-9.+-]{2,40}$/', $scheme)
+        && !in_array($scheme, ['http', 'https', 'javascript', 'data', 'file', 'about', 'blob', 'intent'], true);
+}
+
+/**
+ * auth/app-return.php: the https return of a phone sign-in (device_return 'https'). When the OS has
+ * verified the app for this path the app opens and this page never loads. When it does load (app
+ * not installed, link not verified yet, desktop) it offers the app's own scheme as the fallback.
+ * The code is only ever 48 hex characters, is never logged here, and the page leaks nothing:
+ * no-store, no-referrer, no third-party assets. $opts['device_scheme'] as on oauth_callback.php.
+ * Never returns.
+ */
+function oauth_app_return_page($opts = []) {
+    $scheme = (string)($opts['device_scheme'] ?? '');
+    $code   = strtolower((string)($_GET['c'] ?? ''));
+    $ok     = oauth_device_scheme_ok($scheme) && preg_match('/^[0-9a-f]{48}$/', $code);
+    $url    = $ok ? $scheme . '://open/auth?c=' . $code : '';
+    $b      = function_exists('get_branding') ? get_branding() : [];
+    $app    = $b['site_name'] ?? 'the app';
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    header('X-Robots-Tag: noindex');
+    if (!$ok) { http_response_code(400); }
+    ?><!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><?= $ok ? 'Signed in' : 'Sign-in link incomplete' ?></title></head>
+<body style="font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:48px 24px;color:#1f1f1f">
+<?php if ($ok): ?>
+<h1 style="font-size:1.4rem">You're signed in</h1>
+<p>Going back to <?= h($app) ?>…</p>
+<p><a href="<?= h($url) ?>" id="wnBack" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#1f1f1f;color:#fff;text-decoration:none">Open <?= h($app) ?></a></p>
+<p style="color:#666;font-size:.9rem">If nothing happens, open <?= h($app) ?> on this phone. You can close this tab afterwards.</p>
+<script>setTimeout(function () { location.href = document.getElementById('wnBack').getAttribute('href'); }, 150);</script>
+<?php else: ?>
+<h1 style="font-size:1.4rem">That sign-in link is incomplete</h1>
+<p>Start again from <?= h($app) ?>.</p>
+<?php endif; ?>
+</body></html><?php
+    exit;
+}
+
+/**
  * End a phone sign-in in the browser: mint a one-time code bound to the app's challenge, and hand
  * it to the app's scheme ({scheme}://open/auth?c=…). The browser gets NO session. The app trades the
  * code + its verifier for a device token (deviceOAuthExchange). Never returns.
@@ -383,7 +432,8 @@ function oauth_device_handoff($user, $method) {
                       [hash('sha256', $code), (string)$d['challenge'], $uid, substr((string)$method, 0, 30)]);
     if (function_exists('record_login')) { record_login($uid, $method, 'success'); }
 
-    $url = $d['scheme'] . '://open/auth?c=' . $code;
+    // Relative on purpose: app-return.php sits next to this callback page, on the same origin.
+    $url = (($d['return'] ?? 'scheme') === 'https') ? 'app-return.php?c=' . $code : $d['scheme'] . '://open/auth?c=' . $code;
     $b   = function_exists('get_branding') ? get_branding() : [];
     $app = $b['site_name'] ?? 'the app';
     header('Cache-Control: no-store');
