@@ -19,6 +19,15 @@ if (function_exists('get_or_create_device')) {
     try { get_or_create_device(); } catch (Exception $e) { /* graceful */ }
 }
 
+// 6c. Refuse a cross-site POST to the sign-in pages too (login/logout/register/reset CSRF; task #2979).
+// The two IdP callbacks are cross-site POSTs by design and carry their own proof: SAML ACS a signed
+// assertion, Apple's form_post the OAuth state (oauth_callback.php re-posts it from this origin).
+if (php_sapi_name() !== 'cli' && function_exists('wn_csrf_guard')
+    && !in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['saml_callback.php', 'oauth_callback.php'], true)
+    && !(function_exists('wn_device_token') && wn_device_token() !== '')) {
+    wn_csrf_guard(false);
+}
+
 // 7. definition.php
 include(__DIR__ . '/definition.php');
 

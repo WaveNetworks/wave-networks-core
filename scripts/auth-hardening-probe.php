@@ -117,6 +117,9 @@ $ok(wn_csrf_decision('POST', ['origin' => 'https://localhost'], $own, ['https://
 $ok(wn_csrf_decision('POST', ['origin' => 'null'], $own, ['null']) !== '', 'wn_csrf_decision lets the CORS "null" entry through for a cookie session');
 $ok(strpos($src('include/common.php'), 'wn_csrf_guard(false)') !== false, 'common.php does not call wn_csrf_guard()');
 $ok(strpos($src('include/common_api.php'), 'wn_csrf_guard(true)') !== false, 'common_api.php does not call wn_csrf_guard()');
+$ca = $src('include/common_auth.php');
+$ok(strpos($ca, 'wn_csrf_guard(false)') !== false, 'common_auth.php does not call wn_csrf_guard() (login/logout/reset CSRF)');
+$ok(strpos($ca, "'saml_callback.php', 'oauth_callback.php'") !== false, 'common_auth.php guard does not exempt the SAML ACS / Apple form_post callbacks');
 $e2 = $block($src('include/actions/memberActions/twoFactorActions.php'), 'enable2FA');
 $ok($e2 !== '' && strpos($e2, "REQUEST_METHOD") !== false && strpos($e2, 'totp_enabled') !== false, 'enable2FA accepts a GET or overwrites a live 2FA secret');
 
