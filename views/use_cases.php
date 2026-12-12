@@ -29,11 +29,11 @@ $page_title = 'Use Cases';
                 <span class="badge bg-dark" id="badgeDisabled">0 disabled</span>
                 <span class="badge bg-danger" id="badgeNeedsAttention" title="Flagged by a rating drop or rising error rate vs the previous build">0 needs attention</span>
 
-                <select class="form-select form-select-sm" id="appFilter" onchange="currentPage=1; loadUseCases()" style="width: auto;">
+                <select class="form-select form-select-sm" id="appFilter" style="width: auto;">
                     <option value="">All apps</option>
                 </select>
 
-                <select class="form-select form-select-sm" id="statusFilter" onchange="currentPage=1; loadUseCases()" style="width: auto;">
+                <select class="form-select form-select-sm" id="statusFilter" style="width: auto;">
                     <option value="">All status</option>
                     <option value="pending">Pending</option>
                     <option value="passing">Passing</option>
@@ -42,7 +42,7 @@ $page_title = 'Use Cases';
                     <option value="disabled">Disabled</option>
                 </select>
 
-                <select class="form-select form-select-sm" id="categoryFilter" onchange="currentPage=1; loadUseCases()" style="width: auto;">
+                <select class="form-select form-select-sm" id="categoryFilter" style="width: auto;">
                     <option value="">All categories</option>
                     <option value="preflight">Preflight</option>
                     <option value="auth">Auth</option>
@@ -51,10 +51,10 @@ $page_title = 'Use Cases';
                     <option value="accessibility">Accessibility</option>
                 </select>
 
-                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search slug / name..." style="width: 200px;" onkeyup="debounceSearch()">
+                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search slug / name..." style="width: 200px;">
 
                 <?php if (!empty($use_case_refresh_script)): ?>
-                <button class="btn btn-sm btn-outline-primary" id="refreshBtn" onclick="refreshUseCases()" title="Re-derive use_cases from the latest test-user action log + regenerate Playwright specs">
+                <button class="btn btn-sm btn-outline-primary" id="refreshBtn" title="Re-derive use_cases from the latest test-user action log + regenerate Playwright specs">
                     <i class="bi bi-arrow-clockwise"></i> Refresh
                 </button>
                 <?php endif; ?>
@@ -86,8 +86,8 @@ $page_title = 'Use Cases';
     <div class="card-footer d-flex justify-content-between align-items-center" id="pagination">
         <span id="rowInfo" class="text-muted small"></span>
         <div>
-            <button class="btn btn-sm btn-outline-secondary" id="prevPage" onclick="changePage(-1)" disabled>&laquo; Prev</button>
-            <button class="btn btn-sm btn-outline-secondary" id="nextPage" onclick="changePage(1)">Next &raquo;</button>
+            <button class="btn btn-sm btn-outline-secondary" id="prevPage" disabled>&laquo; Prev</button>
+            <button class="btn btn-sm btn-outline-secondary" id="nextPage">Next &raquo;</button>
         </div>
     </div>
 </div>
@@ -131,13 +131,13 @@ $page_title = 'Use Cases';
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label small mb-0">Pick a Media library asset</label>
-                    <input type="text" class="form-control form-control-sm" style="width:180px;" placeholder="Search media…" oninput="loadMediaPicker(this.value)">
+                    <input type="text" class="form-control form-control-sm" style="width:180px;" placeholder="Search media…" id="mediaPickerSearch">
                 </div>
                 <div id="mediaPickerGrid" style="max-height:48vh;overflow-y:auto;"></div>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-sm btn-primary" id="linkConfirmBtn" onclick="confirmLink()" disabled>Save</button>
+                <button type="button" class="btn btn-sm btn-primary" id="linkConfirmBtn" disabled>Save</button>
             </div>
         </div>
     </div>
@@ -254,7 +254,7 @@ function categoryBadge(c) {
 function renderRow(item) {
     var name = escHtml(item.name || item.slug || '');
     var slug = escHtml(item.slug || '');
-    var html = '<tr style="cursor:pointer;" onclick="toggleDetail(' + item.use_case_id + ')">';
+    var html = '<tr style="cursor:pointer;" data-uc-act="detail" data-uc="' + item.use_case_id + '">';
     html += '<td><span class="badge bg-light text-dark border">' + escHtml(item.source_app || '') + '</span></td>';
     html += '<td>';
     html +=   '<div class="small fw-semibold">' + name + '</div>';
@@ -479,7 +479,7 @@ function loadGraphics(id) {
 
         var html = '<div class="d-flex justify-content-between align-items-center mb-2">';
         html += '<h6 class="mb-0"><i class="bi bi-images me-1"></i>Graphics <span class="text-muted">(' + assets.length + ')</span></h6>';
-        html += '<button class="btn btn-sm btn-outline-primary" onclick="openLinkModal(' + id + ')"><i class="bi bi-plus-lg"></i> Link graphic</button>';
+        html += '<button class="btn btn-sm btn-outline-primary" data-uc-act="link" data-uc="' + id + '"><i class="bi bi-plus-lg"></i> Link graphic</button>';
         html += '</div>';
 
         // Latest passing run screenshots (the parity reference).
@@ -489,8 +489,8 @@ function loadGraphics(id) {
         if (shots.length) {
             html += '<div class="d-flex flex-wrap gap-2">';
             shots.forEach(function(s) {
-                html += '<a href="#" onclick="showShot(\'' + escAttr(s.url) + '\',\'' + escAttr(s.name) + '\');return false;" title="' + escAttr(s.name) + '">';
-                html += '<img src="' + escAttr(s.url) + '" alt="' + escAttr(s.name) + '" onerror="this.closest(\'a\').style.display=\'none\';" style="height:96px;width:auto;border:2px solid var(--bs-success);border-radius:6px;object-fit:cover;"></a>';
+                html += '<a href="#" data-uc-act="shot" data-url="' + escAttr(s.url) + '" data-name="' + escAttr(s.name) + '" title="' + escAttr(s.name) + '">';
+                html += '<img src="' + escAttr(s.url) + '" alt="' + escAttr(s.name) + '" data-uc-hide-broken style="height:96px;width:auto;border:2px solid var(--bs-success);border-radius:6px;object-fit:cover;"></a>';
             });
             html += '</div>';
         } else {
@@ -527,7 +527,7 @@ function renderAssetCard(a) {
     if (isVideo) {
         html += '<div class="ratio ratio-1x1 bg-body-tertiary d-flex align-items-center justify-content-center"><i class="bi bi-film" style="font-size:2rem;"></i></div>';
     } else {
-        html += '<a href="#" onclick="showShot(\'' + escAttr(a.asset_url) + '\',\'' + escAttr(a.original_name || '') + '\');return false;">';
+        html += '<a href="#" data-uc-act="shot" data-url="' + escAttr(a.asset_url) + '" data-name="' + escAttr(a.original_name || '') + '">';
         html += '<img src="' + escAttr(a.asset_url) + '" class="card-img-top" style="height:120px;object-fit:contain;background:var(--bs-tertiary-bg);" alt="' + escAttr(a.original_name || '') + '"></a>';
     }
     html += '<div class="card-body p-2">';
@@ -544,9 +544,9 @@ function renderAssetCard(a) {
         html += '<div class="small text-muted mt-1">' + escHtml(a.live_reason) + '</div>';
     }
     html += '<div class="btn-group btn-group-sm mt-2 w-100">';
-    html += '<button class="btn btn-outline-success" onclick="assetAction(\'approveUseCaseAsset\',' + a.link_id + ',' + a.use_case_id + ')" title="Record the current run as the approved reference">Approve</button>';
-    html += '<button class="btn btn-outline-secondary" onclick="openReplaceModal(' + a.link_id + ',' + a.use_case_id + ')" title="Point at a different media asset">Replace</button>';
-    html += '<button class="btn btn-outline-danger" onclick="if(confirm(\'Unlink this graphic?\'))assetAction(\'unlinkUseCaseAsset\',' + a.link_id + ',' + a.use_case_id + ')">Unlink</button>';
+    html += '<button class="btn btn-outline-success" data-uc-act="approve" data-link="' + a.link_id + '" data-uc="' + a.use_case_id + '" title="Record the current run as the approved reference">Approve</button>';
+    html += '<button class="btn btn-outline-secondary" data-uc-act="replace" data-link="' + a.link_id + '" data-uc="' + a.use_case_id + '" title="Point at a different media asset">Replace</button>';
+    html += '<button class="btn btn-outline-danger" data-uc-act="unlink" data-link="' + a.link_id + '" data-uc="' + a.use_case_id + '">Unlink</button>';
     html += '</div>';
     html += '</div></div></div>';
     return html;
@@ -599,7 +599,7 @@ function loadMediaPicker(search) {
         var html = '<div class="row g-2">';
         assets.forEach(function(a) {
             var isVideo = (a.mime_type || '').indexOf('video') === 0;
-            html += '<div class="col-3"><div class="card h-100 media-pick" style="cursor:pointer;" onclick="pickMedia(' + a.asset_id + ', this)">';
+            html += '<div class="col-3"><div class="card h-100 media-pick" style="cursor:pointer;" data-uc-act="pick" data-asset="' + a.asset_id + '">';
             if (isVideo) {
                 html += '<div class="ratio ratio-1x1 d-flex align-items-center justify-content-center bg-body-tertiary"><i class="bi bi-film"></i></div>';
             } else {
@@ -669,10 +669,10 @@ function runScreenshots(r) {
 function renderThumbs(shots) {
     var html = '<div class="d-flex flex-wrap gap-2">';
     shots.forEach(function(s) {
-        html += '<a href="#" onclick="showShot(\'' + escAttr(s.url) + '\',\'' + escAttr(s.name) + '\');return false;" '
+        html += '<a href="#" data-uc-act="shot" data-url="' + escAttr(s.url) + '" data-name="' + escAttr(s.name) + '" '
              +  'title="' + escAttr(s.name) + '">';
         html += '<img src="' + escAttr(s.url) + '" alt="' + escAttr(s.name) + '" '
-             +  'onerror="this.closest(\'a\').style.display=\'none\';" '
+             +  'data-uc-hide-broken '
              +  'style="height:64px;width:auto;border:1px solid var(--bs-border-color);border-radius:4px;object-fit:cover;">';
         html += '</a>';
     });
@@ -730,4 +730,35 @@ function refreshUseCases() {
 }
 
 document.addEventListener('DOMContentLoaded', function() { loadUseCases(); });
+// Listeners instead of inline on*= handlers (script CSP, nokemo task #2980).
+['appFilter', 'statusFilter', 'categoryFilter'].forEach(function(id) {
+    document.getElementById(id).addEventListener('change', function() { currentPage = 1; loadUseCases(); });
+});
+document.getElementById('searchInput').addEventListener('keyup', debounceSearch);
+document.getElementById('refreshBtn').addEventListener('click', refreshUseCases);
+document.getElementById('prevPage').addEventListener('click', function() { changePage(-1); });
+document.getElementById('nextPage').addEventListener('click', function() { changePage(1); });
+document.getElementById('mediaPickerSearch').addEventListener('input', function() { loadMediaPicker(this.value); });
+document.getElementById('linkConfirmBtn').addEventListener('click', confirmLink);
+document.addEventListener('click', function(e) {
+    var el = e.target.closest ? e.target.closest('[data-uc-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-uc-act');
+    var uc = parseInt(el.getAttribute('data-uc') || '0', 10);
+    var link = parseInt(el.getAttribute('data-link') || '0', 10);
+    if (act === 'shot') { e.preventDefault(); showShot(el.getAttribute('data-url') || '', el.getAttribute('data-name') || ''); }
+    else if (act === 'detail') { toggleDetail(uc); }
+    else if (act === 'link') { openLinkModal(uc); }
+    else if (act === 'approve') { assetAction('approveUseCaseAsset', link, uc); }
+    else if (act === 'replace') { openReplaceModal(link, uc); }
+    else if (act === 'unlink') { if (confirm('Unlink this graphic?')) assetAction('unlinkUseCaseAsset', link, uc); }
+    else if (act === 'pick') { pickMedia(parseInt(el.getAttribute('data-asset') || '0', 10), el); }
+});
+// A run screenshot that no longer loads hides its link (error does not bubble: capture phase).
+document.addEventListener('error', function(e) {
+    var img = e.target;
+    if (img && img.tagName === 'IMG' && img.hasAttribute('data-uc-hide-broken')) {
+        var a = img.closest('a'); if (a) a.style.display = 'none';
+    }
+}, true);
 </script>
