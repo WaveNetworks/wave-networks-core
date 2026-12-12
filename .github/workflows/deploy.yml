@@ -100,6 +100,13 @@ jobs:
         run: php scripts/p3sig-app-bundle-probe.php
         working-directory: admin
 
+      # Phase C (p3sig #2983): move a key-server host from a hand-named app id onto an opaque one
+      # (scripts/p3sig-app-cutover.php keygen|prepare|move|undo) against a mock key server that
+      # checks the signature, the allowlist and the wrap binding. DB-free.
+      - name: Check p3sig app cut-over
+        run: php scripts/p3sig-app-cutover-probe.php
+        working-directory: admin
+
       # Pure-PHP X-Wing (ML-KEM-768 + X25519) and p3sig seal v2 open (include/common/xwingFunctions.php),
       # the post-quantum key-server reply: p3sig's frozen Go vectors + libsodium.js seals, corruptions
       # refused, and wn_p3sig_ks_unlock against a mock PQ key server and a pre-PQ one (400 → X25519).
