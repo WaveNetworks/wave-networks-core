@@ -58,7 +58,7 @@ ob_start();
 <p class="text-muted small text-center mb-1">Waiting for your phone… This code works for 2 minutes.</p>
 <?php if ($_qr_js) { ?>
 <script src="../assets/js/qrcode.min.js"></script>
-<script>
+<script <?= wn_csp_nonce_attr() ?>>
 (function () {
     var el = document.getElementById('wnApproveQr');
     if (el && window.QRCode) { new QRCode(el, { text: el.getAttribute('data-url'), width: 192, height: 192, correctLevel: QRCode.CorrectLevel.M }); }

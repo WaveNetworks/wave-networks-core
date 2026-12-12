@@ -250,5 +250,21 @@ $ok(strpos($arp, "preg_match('/^[0-9a-f]{48}$/', \$code)") !== false && strpos($
 $ok(strpos((string)@file_get_contents($root . '/auth/app-return.php'), 'oauth_app_return_page(') !== false,
     'auth/app-return.php missing or not oauth_app_return_page()');
 
+// ── 7. per-page script CSP on the sign-in pages: nonce, no 'unsafe-inline'; every inline script and handler nonced/absent ──
+$cspf = $src('include/common/cspFunctions.php');
+$pol = $fnBody($cspf, 'wn_csp_auth_policy');
+$ok(strpos($pol, "'nonce-") !== false && strpos($pol, "script-src-attr 'none'") !== false
+    && strpos($pol, 'unsafe-inline') === false && strpos($pol, 'unsafe-eval') === false,
+    'the sign-in script CSP is missing, or allows inline/eval scripts');
+$tpl = $src('auth/template.php');
+$ok(preg_match('/<meta charset="UTF-8">\s*<\?= wn_csp_auth_meta\(\) \?>/', $tpl), 'auth/template.php does not emit the script CSP first in <head>');
+foreach (glob($root . '/auth/*.php') as $f) {
+    $code = (string) file_get_contents($f);
+    if (basename($f) !== 'template.php' && strpos($code, "template.php'") === false) { continue; }  // own HTML, not under the policy
+    $ok(!preg_match('/<script(?![^>]*\bsrc=)(?![^>]*wn_csp_nonce_attr\(\))[^>]*>/i', $code), 'auth/' . basename($f) . ' has an inline <script> without the CSP nonce');
+    $ok(!preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $code), 'auth/' . basename($f) . ' has an inline on*= handler (blocked by script-src-attr)');
+}
+$ok(!preg_match('/<script(?![^>]*\bsrc=)|\son[a-z]+\s*=\s*"/i', $src('snippets/feedback.php')), 'snippets/feedback.php (in the sign-in template) has inline script');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

@@ -8,8 +8,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <?= wn_csp_auth_meta() ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>
+    <script <?= wn_csp_nonce_attr() ?>>
     (function(){var s=localStorage.getItem('wn_color_mode');
     var m=s||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
     document.documentElement.setAttribute('data-bs-theme',m);})();
