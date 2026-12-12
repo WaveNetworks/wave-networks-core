@@ -27,13 +27,13 @@ $sources = get_error_log_sources();
                 <span class="badge bg-success" id="badgeResolved"><?= $stats['resolved'] ?> resolved</span>
                 <span class="badge bg-secondary" id="badgeTotal"><?= $stats['total'] ?> total</span>
 
-                <select class="form-select form-select-sm" id="statusFilter" onchange="currentPage=1; loadErrors()" style="width: auto;">
+                <select class="form-select form-select-sm" id="statusFilter" data-err-filter style="width: auto;">
                     <option value="">All Status</option>
                     <option value="open" selected>Open</option>
                     <option value="resolved">Resolved</option>
                 </select>
 
-                <select class="form-select form-select-sm" id="levelFilter" onchange="currentPage=1; loadErrors()" style="width: auto;">
+                <select class="form-select form-select-sm" id="levelFilter" data-err-filter style="width: auto;">
                     <option value="">All Levels</option>
                     <option value="FATAL">Fatal</option>
                     <option value="ERROR">Error</option>
@@ -42,26 +42,26 @@ $sources = get_error_log_sources();
                     <option value="DEBUG">Debug</option>
                 </select>
 
-                <select class="form-select form-select-sm" id="sourceFilter" onchange="currentPage=1; loadErrors()" style="width: auto;">
+                <select class="form-select form-select-sm" id="sourceFilter" data-err-filter style="width: auto;">
                     <option value="">All Sources</option>
                     <?php foreach ($sources as $src) { ?>
                     <option value="<?= h($src) ?>"><?= h($src) ?></option>
                     <?php } ?>
                 </select>
 
-                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search messages..." style="width: 180px;" onkeyup="debounceSearch()">
+                <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Search messages..." style="width: 180px;">
 
-                <input type="date" class="form-control form-control-sm" id="dateFrom" title="From date" style="width: auto;" onchange="currentPage=1; loadErrors()">
-                <input type="date" class="form-control form-control-sm" id="dateTo" title="To date" style="width: auto;" onchange="currentPage=1; loadErrors()">
+                <input type="date" class="form-control form-control-sm" id="dateFrom" title="From date" style="width: auto;" data-err-filter>
+                <input type="date" class="form-control form-control-sm" id="dateTo" title="To date" style="width: auto;" data-err-filter>
 
-                <select class="form-select form-select-sm" id="groupByFilter" onchange="currentPage=1; loadErrors()" style="width: auto;">
+                <select class="form-select form-select-sm" id="groupByFilter" data-err-filter style="width: auto;">
                     <option value="">No Grouping</option>
                     <option value="ip">Group by IP</option>
                     <option value="user">Group by User</option>
                     <option value="device">Group by Device</option>
                 </select>
 
-                <button class="btn btn-sm btn-outline-danger" onclick="clearOldErrors()" title="Clear entries older than 30 days">
+                <button class="btn btn-sm btn-outline-danger" id="clearOldBtn" title="Clear entries older than 30 days">
                     <i class="bi bi-trash me-1"></i>Clear 30+ days
                 </button>
             </div>
@@ -70,12 +70,12 @@ $sources = get_error_log_sources();
     <div class="card-body py-2 border-bottom">
         <span class="text-muted small me-2"><i class="bi bi-lightning-charge me-1"></i>Quick jump:</span>
         <div class="btn-group btn-group-sm" role="group">
-            <button class="btn btn-outline-dark" onclick="errorQuickJump('fatals_today')">Fatals today</button>
-            <button class="btn btn-outline-danger" onclick="errorQuickJump('open')">All open</button>
-            <button class="btn btn-outline-secondary" onclick="errorQuickJump('today')">Today</button>
-            <button class="btn btn-outline-secondary" onclick="errorQuickJump('week')">Last 7 days</button>
-            <button class="btn btn-outline-success" onclick="errorQuickJump('resolved')">Resolved</button>
-            <button class="btn btn-outline-primary" onclick="errorQuickJump('clear')">Clear filters</button>
+            <button class="btn btn-outline-dark" data-err-jump="fatals_today">Fatals today</button>
+            <button class="btn btn-outline-danger" data-err-jump="open">All open</button>
+            <button class="btn btn-outline-secondary" data-err-jump="today">Today</button>
+            <button class="btn btn-outline-secondary" data-err-jump="week">Last 7 days</button>
+            <button class="btn btn-outline-success" data-err-jump="resolved">Resolved</button>
+            <button class="btn btn-outline-primary" data-err-jump="clear">Clear filters</button>
         </div>
     </div>
     <div class="table-responsive">
@@ -101,8 +101,8 @@ $sources = get_error_log_sources();
     <div class="card-footer d-flex justify-content-between align-items-center" id="errorPagination">
         <span id="errorInfo" class="text-muted small"></span>
         <div>
-            <button class="btn btn-sm btn-outline-secondary" id="prevPage" onclick="changePage(-1)" disabled>&laquo; Prev</button>
-            <button class="btn btn-sm btn-outline-secondary" id="nextPage" onclick="changePage(1)">Next &raquo;</button>
+            <button class="btn btn-sm btn-outline-secondary" id="prevPage" disabled>&laquo; Prev</button>
+            <button class="btn btn-sm btn-outline-secondary" id="nextPage">Next &raquo;</button>
         </div>
     </div>
 </div>
@@ -247,7 +247,7 @@ function renderErrorRow(item) {
     var rowClass = isResolved ? ' class="table-success" style="cursor:pointer; opacity: 0.7;"' : ' style="cursor:pointer;"';
     var count = parseInt(item.occurrence_count) || 1;
 
-    var html = '<tr' + rowClass + ' onclick="toggleDetail(' + item.error_id + ')">';
+    var html = '<tr' + rowClass + ' data-err-act="toggle" data-id="' + item.error_id + '">';
     html += '<td><span class="badge ' + badge + '">' + escHtml(item.level) + '</span>';
     if (isResolved) html += ' <i class="bi bi-check-circle-fill text-success" title="Resolved"></i>';
     html += '</td>';
@@ -264,11 +264,11 @@ function renderErrorRow(item) {
     html += '<td class="small">' + escHtml(item.created || '') + '</td>';
     html += '<td class="text-end text-nowrap">';
     if (isResolved) {
-        html += '<button class="btn btn-sm btn-outline-warning me-1" onclick="event.stopPropagation(); unresolveError(' + item.error_id + ')" title="Reopen"><i class="bi bi-arrow-counterclockwise"></i></button>';
+        html += '<button class="btn btn-sm btn-outline-warning me-1" data-err-act="unresolve" data-id="' + item.error_id + '" title="Reopen"><i class="bi bi-arrow-counterclockwise"></i></button>';
     } else {
-        html += '<button class="btn btn-sm btn-outline-success me-1" onclick="event.stopPropagation(); resolveError(' + item.error_id + ')" title="Mark Resolved"><i class="bi bi-check-lg"></i></button>';
+        html += '<button class="btn btn-sm btn-outline-success me-1" data-err-act="resolve" data-id="' + item.error_id + '" title="Mark Resolved"><i class="bi bi-check-lg"></i></button>';
     }
-    html += '<button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteError(' + item.error_id + ')" title="Delete"><i class="bi bi-trash"></i></button>';
+    html += '<button class="btn btn-sm btn-outline-danger" data-err-act="delete" data-id="' + item.error_id + '" title="Delete"><i class="bi bi-trash"></i></button>';
     html += '</td></tr>';
     return html;
 }
@@ -339,7 +339,7 @@ function loadGrouped(groupBy) {
             var gid = 'group-' + idx;
 
             // Group header row
-            html += '<tr class="error-group-header" onclick="toggleGroupExpand(\'' + gid + '\', \'' + escAttr(groupBy) + '\', \'' + escAttr(String(g.group_key || '')) + '\')" style="cursor:pointer;">';
+            html += '<tr class="error-group-header" data-err-act="group" data-gid="' + gid + '" data-group-by="' + escAttr(groupBy) + '" data-group-key="' + escAttr(String(g.group_key || '')) + '" style="cursor:pointer;">';
             html += '<td colspan="2">';
             html += '<i class="bi bi-chevron-right me-1" id="chevron-' + gid + '"></i>';
             html += '<strong>' + label + '</strong>';
@@ -489,5 +489,31 @@ function escAttr(str) {
     return str.replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');
 }
 
-document.addEventListener('DOMContentLoaded', function() { loadErrors(); });
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('[data-err-filter]').forEach(function(el) {
+        el.addEventListener('change', function() { currentPage = 1; loadErrors(); });
+    });
+    document.getElementById('searchInput').addEventListener('keyup', debounceSearch);
+    document.getElementById('clearOldBtn').addEventListener('click', clearOldErrors);
+    document.getElementById('prevPage').addEventListener('click', function() { changePage(-1); });
+    document.getElementById('nextPage').addEventListener('click', function() { changePage(1); });
+    document.querySelectorAll('[data-err-jump]').forEach(function(btn) {
+        btn.addEventListener('click', function() { errorQuickJump(btn.getAttribute('data-err-jump')); });
+    });
+    // Rows, row buttons and group headers are rendered later: one delegated listener.
+    // closest() picks the button before its row, so a button click never toggles the row.
+    document.getElementById('errorTable').addEventListener('click', function(e) {
+        var el = e.target.closest('[data-err-act]');
+        if (!el) return;
+        var id = parseInt(el.getAttribute('data-id'), 10);
+        switch (el.getAttribute('data-err-act')) {
+            case 'toggle':    toggleDetail(id); break;
+            case 'resolve':   resolveError(id); break;
+            case 'unresolve': unresolveError(id); break;
+            case 'delete':    deleteError(id); break;
+            case 'group':     toggleGroupExpand(el.getAttribute('data-gid'), el.getAttribute('data-group-by'), el.getAttribute('data-group-key')); break;
+        }
+    });
+    loadErrors();
+});
 </script>
