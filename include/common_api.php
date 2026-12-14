@@ -70,6 +70,12 @@ if (function_exists('wn_csrf_guard') && !$_DEVICE_TOKEN_AUTH && !$_SERVICE_API_K
 // 7. definition.php
 include(__DIR__ . '/definition.php');
 
+// 7b. An API response reports only what THIS request's action said. A flash left in the session
+// by an earlier request (a form POST whose page never rendered it) was otherwise returned by the
+// next AJAX call, and apiPost() showed it as a success alert on a page where nothing happened
+// (child-app feedback page, nokemo task #3067).
+$_SESSION['error'] = $_SESSION['success'] = $_SESSION['info'] = $_SESSION['warning'] = null;
+
 // 8. Action includes
 foreach (glob(__DIR__ . '/actions/*/*.php') as $f) { include_once($f); }
 
