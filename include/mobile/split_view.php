@@ -42,7 +42,8 @@ function wn_split_view($html, $lenient = false)
 
     // 1. Hoist <script> blocks.
     $markup = preg_replace_callback(
-        '#<script\b([^>]*)>(.*?)</script>#is',
+        // The opening tag may carry a PHP echo (the per-page CSP nonce, 2026-12-14): the close of that PHP tag is not the end of the script tag.
+        '#<script\b((?:<\?.*?\?>|[^>])*)>(.*?)</script>#is',
         function ($m) use (&$js, &$deps) {
             $attrs = $m[1];
 
