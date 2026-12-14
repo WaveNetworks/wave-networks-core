@@ -48,6 +48,7 @@ window.WnRouter = (function () {
             s.removeAttribute('data-active');
         });
         section(page).setAttribute('data-active', '');
+        closeSheets(page !== current);
 
         // Login owns the whole viewport — the template chrome (sidebar/topnav) is hidden.
         document.body.classList.toggle('wn-chromeless', page === 'login');
@@ -60,6 +61,33 @@ window.WnRouter = (function () {
 
         // Let shell.js reflect the active screen in the template's sidebar/topnav.
         document.dispatchEvent(new CustomEvent('wn:navigated', { detail: { page: page } }));
+    }
+
+    /**
+     * Moving to another screen closes any sheet (Bootstrap modal / offcanvas) still open: screens are
+     * kept and only hidden, and apps lift modals to <body>, so a form posted from a sheet that lands
+     * on another screen (clonespeak "New funnel" → the canvas) left the sheet and its backdrop over
+     * the new screen (nokemo task #3072). A redraw of the same screen only drops a backdrop whose
+     * sheet the new markup replaced.
+     */
+    function closeSheets(leaving) {
+        var B = window.bootstrap;
+        if (leaving) {
+            document.querySelectorAll('.modal.show, .offcanvas.show').forEach(function (el) {
+                var C = B && (el.classList.contains('modal') ? B.Modal : B.Offcanvas);
+                var inst = C && C.getInstance(el);
+                if (inst) inst.hide(); else el.classList.remove('show');
+            });
+        }
+        if (!document.querySelector('.modal.show')) {
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        }
+        if (!document.querySelector('.offcanvas.show')) {
+            document.querySelectorAll('.offcanvas-backdrop').forEach(function (b) { b.remove(); });
+        }
     }
 
     /**
