@@ -84,7 +84,7 @@ window.Platform = (function () {
             if (!iab) { window.open(url, '_blank', 'noopener'); return; }
             var ios = cd.platformId === 'ios' || /iPhone|iPad|iPod/.test(navigator.userAgent || '');
             var inApp = function () {
-                try { if (iab.open(url, '_blank', 'location=no,toolbar=yes,closebuttoncaption=Done,presentationstyle=pagesheet')) return; } catch (e) {}
+                try { if (iab.open(url, '_blank', 'location=no,toolbar=yes,closebuttoncaption=Done,presentationstyle=pagesheet,allowInlineMediaPlayback=yes,mediaPlaybackRequiresUserAction=no')) return; } catch (e) {}
                 iab.open(url, '_system');
             };
             if (!ios) { inApp(); return; }
