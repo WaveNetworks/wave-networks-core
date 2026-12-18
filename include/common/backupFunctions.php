@@ -75,6 +75,9 @@ function wn_backup_key_id($pk_raw) {
 
 // ─── WRITER ─────────────────────────────────────────────────────────────────
 
+/** The receiving end of a streamed backup went away (dropped SSH connection): nothing wrong on this host. */
+class WnBackupReceiverGone extends RuntimeException {}
+
 /** Open $path (a new file, or an already-open stream such as STDOUT) for writing a backup to $pk_raw. */
 function wn_backup_writer_open($path, $pk_raw, array $meta = []) {
     $fh = is_resource($path) ? $path : fopen($path, 'xb');
@@ -87,7 +90,7 @@ function wn_backup_writer_open($path, $pk_raw, array $meta = []) {
         'ss' => base64_encode($ssh),
     ] + $meta, JSON_UNESCAPED_SLASHES) . "\n";
     sodium_memzero($key);
-    $w = ['fh' => $fh, 'state' => $state, 'ad' => $header, 'hash' => hash_init('sha256'), 'bytes' => 0, 'buf' => ''];
+    $w = ['fh' => $fh, 'state' => $state, 'ad' => $header, 'hash' => hash_init('sha256'), 'bytes' => 0, 'buf' => '', 'stream' => is_resource($path)];
     wn_backup_raw_write($w, WN_BACKUP_MAGIC . $header);
     return $w;
 }
@@ -96,7 +99,12 @@ function wn_backup_raw_write(array &$w, $bytes) {
     $n = strlen($bytes);
     for ($off = 0; $off < $n; ) {
         $wrote = fwrite($w['fh'], $off ? substr($bytes, $off) : $bytes);
-        if ($wrote === false || $wrote === 0) { throw new RuntimeException('backup write failed (disk full?)'); }
+        if ($wrote === false || $wrote === 0) {
+            if (!empty($w['stream'])) {
+                throw new WnBackupReceiverGone('the receiving end closed the connection after ' . round($w['bytes'] / 1048576, 1) . ' MB');
+            }
+            throw new RuntimeException('backup write failed (disk full?)');
+        }
         $off += $wrote;
     }
     hash_update($w['hash'], $bytes);

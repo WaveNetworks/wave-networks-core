@@ -210,7 +210,9 @@ case 'stream':
         $m = wn_backup_stream($pk);
     } catch (Throwable $e) {
         fwrite(STDERR, 'WNBK-FAILED ' . $e->getMessage() . "\n");
-        if (function_exists('log_error_to_db')) { log_error_to_db('ERROR', 'Backup stream failed: ' . $e->getMessage(), __FILE__, __LINE__, null); }
+        // A dropped connection is the backup box's to retry and report (it emails the owner), not an app error.
+        $level = $e instanceof WnBackupReceiverGone ? 'WARNING' : 'ERROR';
+        if (function_exists('log_error_to_db')) { log_error_to_db($level, 'Backup stream failed: ' . $e->getMessage(), __FILE__, __LINE__, null); }
         exit(1);
     }
     if (function_exists('log_cron')) { log_cron('backup', 'streamed ' . wn_backup_summary($m)); }

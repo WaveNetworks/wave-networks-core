@@ -12,8 +12,18 @@ trap cleanup EXIT
 pass() { echo "PASS $*"; }
 die()  { echo "FAIL $*"; exit 1; }
 
+# A receiver that hangs up mid-stream is named as that (logged WARNING), never as a full disk.
+GONE=$({ php -d display_errors=0 -d log_errors=0 -r 'require $argv[1];
+  [, $pub] = wn_backup_keygen();
+  try { $w = wn_backup_writer_open(fopen("php://stdout", "wb"), wn_backup_parse_public($pub));
+    for ($i = 0; $i < 200; $i++) { wn_backup_raw_write($w, random_bytes(65536)); } fwrite(STDERR, "no failure");
+  } catch (WnBackupReceiverGone $e) { fwrite(STDERR, "GONE " . $e->getMessage()); }' "$ROOT/include/common/backupFunctions.php" \
+  | head -c 100000 >/dev/null; } 2>&1 || true)
+[[ "$GONE" == "GONE the receiving end closed"* ]] && pass "dropped receiver is named" || die "dropped receiver: $GONE"
+
 docker run -d --name "$NAME" -e MARIADB_ROOT_PASSWORD=rootpw -p 127.0.0.1:$PORT:3306 mariadb:10.11 >/dev/null
-for i in $(seq 1 60); do docker exec "$NAME" mariadb -uroot -prootpw -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
+# Over TCP: the image's temporary setup server has no TCP, so this waits for the real one.
+for i in $(seq 1 60); do docker exec "$NAME" mariadb -h127.0.0.1 -uroot -prootpw -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
 SQL() { docker exec -i "$NAME" mariadb -uroot -prootpw "$@"; }
 
 SQL <<'SQL'
