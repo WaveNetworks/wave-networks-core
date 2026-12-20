@@ -51,6 +51,9 @@ try {
     // core|lang|doc|integration|lib|tpl>/) are vulnerability-scanner noise — this
     // plugin is a well-known arbitrary-upload target and we don't ship it (there is
     // no admin/js tree at all), so every path under it 404s as expected probe traffic.
+    // Probes for a front-end env file (/admin/env.js, .env.js, env.json) are scanners
+    // hunting leaked API keys — admin serves no such file (the only env.js is the
+    // Cordova shell's bundled js/env.js, never on the server), so the 404 is expected.
     $is_noise = ($status === 404 && (
         preg_match('#\.(css|js)\.map($|\?)#', $uri)
         || preg_match('#/admin/(media|branding|tour_media)/#', $uri)
@@ -59,6 +62,7 @@ try {
         || preg_match('#/\.(git|svn|hg|env|aws|DS_Store|htpasswd)#i', $uri)
         || preg_match('#/admin/(api/)?mcp(\.php|/|$|\?)#', $uri)
         || preg_match('#/kcfinder/#i', $uri)
+        || preg_match('#/admin/\.?env\.(js|json)($|\?)#i', $uri)
     ));
     if (function_exists('log_error_to_db') && !$is_noise) {
         $msg = "HTTP $status: $method $uri";
