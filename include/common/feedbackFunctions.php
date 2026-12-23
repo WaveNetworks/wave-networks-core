@@ -164,6 +164,11 @@ function submit_feedback($message, $type = 'general', $opts = []) {
         $decoded = json_decode($opts['context_json'], true);
         if (is_array($decoded)) $ctx_data = $decoded;
     }
+    // The language the person was seeing, so a report about a bad translation can be traced
+    // (multi-lingual testers; the multi-lingual sub-admin's Strings page searches translated text).
+    if (function_exists('wn_locale') && !isset($ctx_data['locale'])) {
+        $ctx_data['locale'] = wn_locale();
+    }
     if ($type === 'review' && isset($opts['rating'])) {
         $rating = max(1, min(5, intval($opts['rating'])));
         $ctx_data['rating'] = $rating;

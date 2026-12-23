@@ -171,6 +171,7 @@ function collectFeedbackContext() {
         viewport_h: window.innerHeight,
         scroll_y: window.scrollY,
         user_agent: navigator.userAgent,
+        locale: (window.wnI18n && window.wnI18n.locale) ? String(window.wnI18n.locale()) : (document.documentElement.lang || ''),
         custom: custom
     };
 }
