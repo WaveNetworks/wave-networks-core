@@ -338,10 +338,20 @@ $shellHtml = preg_replace(
 // 'wasm-unsafe-eval' lets bundled WebAssembly compile (it allows no JS eval): an app's
 // lazy assets/lazy/ may ship a wasm module (e.g. a face finder), and
 // without it WebAssembly.instantiate is refused under script-src 'self'.
+// An app may add sources for pictures and video only (app-model.json "shell_csp"), for media its users link to:
+// e.g. Clonespeak plays a funnel page's own video link from any https site and shows YouTube thumbnails. Only
+// https sources are taken; anything else is dropped, and script/connect sources can never be widened this way.
 $o = $appOrigin !== '' ? ' ' . $appOrigin : '';
+$wnCspExtra = ['img-src' => '', 'media-src' => ''];
+foreach ((array)($wnModel['shell_csp'] ?? []) as $dir => $srcs) {
+    if (!isset($wnCspExtra[$dir])) continue;
+    foreach ((array)$srcs as $src) {
+        if (is_string($src) && preg_match('~^https:(//[a-z0-9.-]+(:[0-9]{1,5})?)?$~i', $src)) $wnCspExtra[$dir] .= ' ' . $src;
+    }
+}
 $csp = '<meta http-equiv="Content-Security-Policy" content="'
      . "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
-     . "img-src 'self'$o data: blob:; media-src 'self'$o blob:; "
+     . "img-src 'self'$o{$wnCspExtra['img-src']} data: blob:; media-src 'self'$o{$wnCspExtra['media-src']} blob:; "
      . "font-src 'self'; connect-src 'self'$o; form-action 'none'; base-uri 'none'"
      . '">';
 $shellHtml = preg_replace('/<head>/i', "<head>\n    " . $csp, $shellHtml, 1);
