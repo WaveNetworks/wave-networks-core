@@ -297,5 +297,10 @@ foreach (glob($root . '/views/*.php') as $f) {
     }
 }
 
+// ── 8. edge caches: every app page and API answer is private unless it says otherwise (a phone's device-token call has no session) ──
+$bs = $src('include/bootstrap.php');
+$ok(($p0 = strpos($bs, "header('Cache-Control: private, no-store, max-age=0')")) !== false && $p0 < strpos($bs, 'vendor/autoload.php'),
+    'bootstrap.php must mark every answer private before anything runs, or an edge cache can serve one person\'s API answer to another');
+
 echo $fail ? "auth-hardening-probe: $fail failure(s)\n" : "auth-hardening-probe: OK\n";
 exit($fail ? 1 : 0);

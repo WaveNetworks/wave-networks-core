@@ -23,6 +23,15 @@
  * $files_location, the credentials) lands in the including scope exactly as before.
  */
 
+// 0. Private unless said otherwise. A host's edge cache (20i "global edge caching", turned on for playwithtarot.com
+// 2026-12-23) stores any answer that doesn't forbid it, keyed by its URL alone. A request with a session gets PHP's own
+// no-store, but a phone calling with its device token runs without a session (common_api.php), so its answers (a
+// person's own data) went out with no Cache-Control at all and the edge could hand them to someone else. An endpoint
+// that is meant to be shared sets its own Cache-Control after this, which replaces it.
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Cache-Control: private, no-store, max-age=0');
+}
+
 // 1. Composer autoload
 require_once __DIR__ . '/../vendor/autoload.php';
 
