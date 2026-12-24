@@ -529,9 +529,12 @@ window.WnLogin = (function () {
             if (forgot) {
                 forgot.addEventListener('click', function (e) {
                     e.preventDefault();
-                    // Password reset is an emailed link — it has to happen in a real
-                    // browser, not inside the WebView.
-                    Platform.openExternal(window.WN_ENV.AUTH_BASE + 'forgot.php');
+                    // The reset request opens in the in-app browser (a sheet with Done), not
+                    // the system browser: App Review refuses apps that send people out to a
+                    // browser to sign in (Guideline 4, 2026-12-24). The emailed link opens
+                    // wherever the mail app sends it.
+                    if (typeof Platform.openInApp === 'function') Platform.openInApp(window.WN_ENV.AUTH_BASE + 'forgot.php');
+                    else Platform.openExternal(window.WN_ENV.AUTH_BASE + 'forgot.php');
                 });
             }
 
