@@ -76,6 +76,7 @@ foreach ($views as $page => $meta) {
     $current[$page] = [
         'view_hash' => wn_view_hash($file),
         'js_hash'   => wn_screen_js_hash($file),
+        'js_hash2'  => wn_screen_js_hash2($file),
     ];
 }
 
@@ -84,7 +85,9 @@ $buildDue = $wet = $same = $new = [];
 foreach ($current as $page => $c) {
     if (!isset($shippedScreens[$page])) { $new[] = $page; continue; }
     $s = $shippedScreens[$page];
-    if (($c['js_hash'] ?? '') !== ($s['js_hash'] ?? ''))          $buildDue[] = $page;
+    // A bundle built under hash scheme 2 also counts its <script src> deps (task #3107).
+    $hk = array_key_exists('js_hash2', $s) ? 'js_hash2' : 'js_hash';
+    if (($c[$hk] ?? '') !== ($s[$hk] ?? ''))                      $buildDue[] = $page;
     elseif (($c['view_hash'] ?? '') !== ($s['view_hash'] ?? ''))  $wet[]      = $page;
     else                                                          $same[]     = $page;
 }

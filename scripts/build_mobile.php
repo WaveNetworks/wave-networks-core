@@ -274,7 +274,7 @@ if (is_readable($iconJson)) {
 }
 
 // ── Pass 2: write the bundle ─────────────────────────────────────────────────
-$manifest  = ['version' => $version, 'screens' => []];
+$manifest  = ['version' => $version, 'js_hash_v' => 2, 'screens' => []]; // js_hash_v: store.js compares js_hash2 (inline + deps, task #3107)
 $loadOrder = [];
 
 foreach ($screens as $page => $s) {
@@ -326,6 +326,7 @@ foreach ($screens as $page => $s) {
     $manifest['screens'][$page] = [
         'view_hash' => wn_view_hash($s['file']),
         'js_hash'   => $jsHash,
+        'js_hash2'  => wn_screen_js_hash2($s['file']),
         'deps'      => $s['deps'],
         'tab'       => $s['meta']['tab'] ?? null,
         'menu'      => $s['meta']['menu'] ?? null,

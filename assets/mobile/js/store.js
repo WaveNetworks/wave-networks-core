@@ -57,9 +57,16 @@ window.WnStore = (function () {
          * Only if the view's JS is the JS we shipped. Anything else and we would be
          * rendering markup that expects handlers this binary does not contain.
          */
-        canRender: function (page, jsHash) {
+        canRender: function (page, jsHash, jsHash2) {
             var b = built && built.screens[page];
             if (!b) return false;            // screen not in this build at all
+            // Hash scheme 2 also covers the view's <script src> deps, so a push that changes
+            // only assets/js/x.js is refused instead of running new markup on old handlers
+            // (core task #3107). Used only when BOTH sides speak it: a bundle built before
+            // keeps comparing scheme 1, and so does this bundle against an older server.
+            if (built.js_hash_v >= 2 && typeof jsHash2 === 'string' && 'js_hash2' in b) {
+                b = { js_hash: b.js_hash2 }; jsHash = jsHash2;
+            }
             if (!b.js_hash && !jsHash) return true;   // no behavior either side
             return b.js_hash === jsHash;
         },
@@ -70,6 +77,7 @@ window.WnStore = (function () {
                     markup: markup,
                     view_hash: meta.view_hash || '',
                     js_hash: meta.js_hash || '',
+                    js_hash2: meta.js_hash2 || '',
                     at: (meta.at || 0)
                 }));
             } catch (e) { /* quota — the app still works, it just re-fetches */ }
@@ -110,7 +118,8 @@ window.WnStore = (function () {
                 } catch (e) {}
                 if (!seen) return;
 
-                if (seen.js_hash && seen.js_hash !== b[page].js_hash) needsBuild.push(page);
+                var v2 = built.js_hash_v >= 2 && seen.js_hash2 && 'js_hash2' in b[page];
+                if (v2 ? seen.js_hash2 !== b[page].js_hash2 : (seen.js_hash && seen.js_hash !== b[page].js_hash)) needsBuild.push(page);
                 else if (seen.view_hash && seen.view_hash !== b[page].view_hash) wet.push(page);
             });
 

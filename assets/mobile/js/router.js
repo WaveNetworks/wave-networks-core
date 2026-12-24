@@ -294,7 +294,7 @@ window.WnRouter = (function () {
             // but never draw it. Drawing it re-activated the screen they had left, sidebar and all
             // (pwt task #2936: a slow #/gallery landing after #/journal left "Gallery" highlighted).
             if (parse().page !== page) {
-                if (WnStore.canRender(page, json.js_hash)) WnStore.put(page, params, json.markup, { view_hash: json.view_hash, js_hash: json.js_hash });
+                if (WnStore.canRender(page, json.js_hash, json.js_hash2)) WnStore.put(page, params, json.markup, { view_hash: json.view_hash, js_hash: json.js_hash, js_hash2: json.js_hash2 });
                 return;
             }
             land(page, params, json, cached);
@@ -307,7 +307,7 @@ window.WnRouter = (function () {
     function land(page, params, json, cached) {
         // THE REFUSAL. If this view's behavior has changed since the binary was
         // built, its markup expects handlers we do not have. Keep what we shipped.
-        if (!WnStore.canRender(page, json.js_hash)) {
+        if (!WnStore.canRender(page, json.js_hash, json.js_hash2)) {
             console.warn('[viv] ' + page + ' needs a newer build — showing the bundled version');
             if (window.WnReport) WnReport.signal('needs-build', page);
             // live-update.js applies a staged bundle at the next screen change instead of the
@@ -320,7 +320,8 @@ window.WnRouter = (function () {
 
         WnStore.put(page, params, json.markup, {
             view_hash: json.view_hash,
-            js_hash: json.js_hash
+            js_hash: json.js_hash,
+            js_hash2: json.js_hash2
         });
         render(page, json.markup);
         toasts(json);

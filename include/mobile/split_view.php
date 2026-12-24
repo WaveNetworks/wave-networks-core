@@ -312,6 +312,39 @@ function wn_screen_js_hash($file)
 }
 
 /**
+ * Hash scheme 2 (core task #3107): the view's inline JS PLUS the content of every local
+ * <script src> it pulls in. Scheme 1 (wn_screen_js_hash) saw only the inline half, so a
+ * push that changed views/headshot.php and assets/js/cs-headshot.js together read as
+ * "current" to a device still running the OLD cs-headshot.js: new markup, old handlers,
+ * a dead button. A dep is resolved relative to the view's directory, cache-buster dropped.
+ * Remote/unreadable deps fold in their src string, so adding or removing one still counts.
+ *
+ * Scheme 1 stays in the manifest and the fragment unchanged: devices built before this
+ * keep comparing it, so rolling core out does not flip every screen to "needs build".
+ * Bundles built from here on carry js_hash_v=2 and compare this one (store.js canRender).
+ */
+function wn_screen_js_hash2($file)
+{
+    if (!is_readable($file)) { return ''; }
+
+    $split = wn_split_view(file_get_contents($file), true);
+    $parts = [];
+    $js    = trim($split['js']);
+    if ($js !== '') { $parts[] = $js; }
+
+    $dir = dirname($file);
+    foreach ($split['deps'] as $src) {
+        $src = preg_replace('/[?#].*$/', '', $src);
+        if ($src === '' || basename($src) === 'cordova.js') { continue; }
+        $path = (preg_match('#^([a-z]+:)?//#i', $src) || $src[0] === '/' || strpos($src, '<?') !== false)
+            ? null : $dir . '/' . $src;
+        $parts[] = 'dep:' . $src . "\n" . (($path !== null && is_readable($path)) ? file_get_contents($path) : '');
+    }
+
+    return $parts ? substr(sha1(implode("\n\0", $parts)), 0, 12) : '';
+}
+
+/**
  * wn_mobile_fragment_emit — the request-side endpoint (child-app spec 05).
  *
  * A child app's app/index.php calls this when ?mobile=1 is present, AFTER it has rendered
@@ -336,6 +369,7 @@ function wn_mobile_fragment_emit($html, $page, $view_file)
         'markup'    => $split['markup'],
         'page'      => $page,
         'js_hash'   => wn_screen_js_hash($view_file),
+        'js_hash2'  => wn_screen_js_hash2($view_file),
         'view_hash' => wn_view_hash($view_file),
         'toast'     => [
             'success' => $_SESSION['success'] ?? '', 'error'   => $_SESSION['error']   ?? '',
