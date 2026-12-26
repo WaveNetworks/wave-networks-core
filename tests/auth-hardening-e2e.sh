@@ -8,6 +8,8 @@
 #           account's session is signed out
 # Prints PASS/FAIL per check; exit 1 on any FAIL. Leaves login_history for the test user clean.
 set -u
+# The compose file mounts this checkout: a real config/config.php would point the test at that app's live DB.
+[ ! -e config/config.php ] || { echo 'FAIL config/config.php exists: run from a clean clone, never a configured checkout'; exit 1; }
 P="docker compose -p wnauth -f docker-compose.yml -f tests/auth-hardening-e2e.compose.yml"
 B=http://127.0.0.1:18080/admin
 J=$(mktemp -d)
@@ -60,6 +62,19 @@ for n in 1 2 3 4 5 6 7 8 9 10; do login 'Wrong-Horse-9!' >/dev/null; done
 login "$PW" >/dev/null
 check "11th try with the right password: locked" "$(grep -o -i 'Too many failed sign-in attempts' $J/body | head -1)" "Too many failed sign-in attempts"
 check "locked: no session" "$(page 'app/index.php?page=dashboard' | grep -o 'login.php' | head -1)" "login.php"
+
+# ── a remember-me cookie minted before 2FA was turned on must not skip the second factor ──
+reset_user 0
+rm -f $J/c; curl -s -c $J/c -b $J/c -o $J/body "$B/auth/login.php" --data-urlencode action=login \
+  --data-urlencode "email=$EMAIL" --data-urlencode "password=$PW" --data-urlencode remember_me=yes >/dev/null
+RM=$(awk '$6=="wn_auto_login"{print $7}' $J/c)
+[ -n "$RM" ]; check "remember-me cookie minted" "$?" "0"
+remembered() { curl -s -o /dev/null -w "%{http_code} %{redirect_url}" -b "wn_auto_login=$RM" "$B/app/index.php?page=dashboard"; }
+check "2FA off: the cookie signs in" "$(remembered | cut -d' ' -f1)" "200"
+SQL "UPDATE user SET totp_enabled=1 WHERE user_id=$UID_"
+check "2FA on: the old cookie goes to sign-in" "$(remembered | grep -o 'login.php' | head -1)" "login.php"
+SQL "UPDATE user SET totp_enabled=0 WHERE user_id=$UID_"
+check "and it is spent" "$(remembered | grep -o 'login.php' | head -1)" "login.php"
 
 # ── item 4: demoted mid-session ──
 reset_user 0

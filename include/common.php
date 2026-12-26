@@ -57,10 +57,13 @@ if (php_sapi_name() !== 'cli') {
             $auto_logged = false;
             if (isset($_COOKIE['wn_auto_login'])) {
                 $user = validate_api_key($_COOKIE['wn_auto_login']);
-                if ($user) {
+                // The cookie is only ever minted for an account without 2FA (loginActions.php). One minted
+                // BEFORE the account turned 2FA on must not skip the second factor: sign in again.
+                if ($user && empty($user['totp_enabled'])) {
                     load_user_session($user);
                     $auto_logged = true;
                 } else {
+                    if ($user) { delete_api_key($_COOKIE['wn_auto_login']); }
                     wn_set_auto_login_cookie('', time() - 3600);
                 }
             }
