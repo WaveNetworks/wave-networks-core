@@ -14,9 +14,30 @@ use RobThree\Auth\TwoFactorAuth;
 function totp_instance() {
     static $tfa = null;
     if ($tfa === null) {
-        $tfa = new TwoFactorAuth('WaveNetworks');
+        $tfa = new TwoFactorAuth(totp_issuer());
     }
     return $tfa;
+}
+
+/**
+ * The name an authenticator app shows above the account: this site's own domain
+ * (e.g. "example.com"), so a person with several sites on one platform can tell the
+ * codes apart and never sees the platform's name. Falls back to the site name when
+ * there is no host (CLI), then to "Account".
+ *
+ * @return string
+ */
+function totp_issuer() {
+    $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+    $host = preg_replace('/:\d+$/', '', $host);
+    $host = preg_replace('/^www\./', '', $host);
+    $host = preg_replace('/[^a-z0-9.\-]/', '', $host);
+    if ($host !== '' && $host !== 'localhost') {
+        return $host;
+    }
+    $name = function_exists('site_name') ? trim((string) site_name()) : '';
+    $name = str_replace(':', '', $name);
+    return ($name !== '' && $name !== 'Admin') ? $name : 'Account';
 }
 
 /**
