@@ -5,6 +5,10 @@
 
 (function() {
     'use strict';
+    // wn-i18n.js gives wnT(); an app that doesn't load it gets the English.
+    var wnT = window.wnT || function (key, def, params) {
+        return String(def).replace(/\{(\w+)\}/g, function (m, n) { return params && params[n] != null ? params[n] : m; });
+    };
 
     var POLL_INTERVAL = 60000; // 60 seconds
     var pollTimer = null;
@@ -51,7 +55,7 @@
         if (!list) return;
 
         if (cachedNotifications.length === 0) {
-            list.innerHTML = '<div class="text-center py-3 text-muted small">No notifications</div>';
+            list.innerHTML = '<div class="text-center py-3 text-muted small">' + escapeHtml(wnT('core.bell.none', 'No notifications')) + '</div>';
             return;
         }
 
@@ -173,10 +177,10 @@
         var now = new Date();
         var diff = Math.floor((now - date) / 1000);
 
-        if (diff < 60)   return 'Just now';
-        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-        if (diff < 604800) return Math.floor(diff / 86400) + 'd ago';
+        if (diff < 60)   return wnT('core.bell.just_now', 'Just now');
+        if (diff < 3600) return wnT('core.bell.minutes_ago', '{n}m ago', { n: Math.floor(diff / 60) });
+        if (diff < 86400) return wnT('core.bell.hours_ago', '{n}h ago', { n: Math.floor(diff / 3600) });
+        if (diff < 604800) return wnT('core.bell.days_ago', '{n}d ago', { n: Math.floor(diff / 86400) });
         return date.toLocaleDateString();
     }
 
