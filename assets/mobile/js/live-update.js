@@ -61,10 +61,32 @@
          *   - the router refused a screen as needing a newer build (wn:needs-build).
          * Then the staged bundle is applied at the next screen change, never while a text
          * field has focus, so nothing typed is lost. A signed-in session survives the reload.
+         *
+         * A REFUSED SCREEN DOES NOT WAIT FOR THE NEXT ONE (Clonespeak 2026-12-29: "saved and went back
+         * and the old whiteboard shows"). The website was deployed while the app was open, so the
+         * refresh after a save was refused and the screen from before it stayed up. The one sync at
+         * launch could not know. So a refusal looks for the new bundle at once (and again for two
+         * minutes: it is published just after the website) and restarts into it on the same screen,
+         * unless the person has touched the screen since, is typing, or has a dialog open. Then it is
+         * applied at the next screen change, as before.
          */
         var DL_FAIL_KEY = 'wn_lu_dl_fail', DOWNLOAD_FAIL_REPORT_AT = 3;
-        var stale = false, staged = false, applying = false;
-        document.addEventListener('wn:needs-build', function () { stale = true; });
+        var stale = false, staged = false, applying = false, proven = false, touched = false, again = 0;
+        ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { touched = true; }, true); });
+        document.addEventListener('wn:needs-build', function () {
+            stale = true; touched = false;
+            if (proven) { clearTimeout(again); seek(0); }   // before that, the sync at launch is on its way
+        });
+        function applyNow() {
+            if (!touched && !document.querySelector('.modal.show, dialog[open]')) { applyIfDue(); }
+        }
+        function seek(n) {
+            if (staged) { applyNow(); return; }
+            var later = function () { if (n < 6 && !staged) { again = setTimeout(function () { seek(n + 1); }, 20000); } };
+            LiveUpdate.sync().then(function (res) {
+                if (res && res.nextBundleId) { staged = true; applyNow(); } else { later(); }
+            }, later);
+        }
         function typing() {
             var a = document.activeElement;
             return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
@@ -72,7 +94,11 @@
         function applyIfDue() {
             if (!staged || !stale || applying || typing()) { return; }
             applying = true;
-            LiveUpdate.reload().catch(function (err) { applying = false; report('reload')(err); });
+            try { localStorage.setItem('wn_lu_resume', JSON.stringify({ hash: location.hash, at: Date.now() })); } catch (e) {}   // router.js start()
+            LiveUpdate.reload().catch(function (err) {
+                applying = false; try { localStorage.removeItem('wn_lu_resume'); } catch (e) {}
+                report('reload')(err);
+            });
         }
         document.addEventListener('wn:navigated', function () { setTimeout(applyIfDue, 0); });
 
@@ -82,12 +108,14 @@
                     // Only look for a new bundle once this one has proven it boots.
                     // sync() downloads and stages it; it takes effect on the next launch,
                     // so nothing is yanked out from under the user mid-session.
+                    proven = true;
                     return LiveUpdate.sync();
                 })
                 .then(function (res) {
                     try { localStorage.removeItem(DL_FAIL_KEY); } catch (e) {}
-                    if (!res || !res.nextBundleId) { return; }
+                    if (!res || !res.nextBundleId) { if (stale) { seek(1); } return; }
                     staged = true;
+                    if (stale) { applyNow(); }
                     if (typeof LiveUpdate.getCurrentBundle !== 'function') { applyIfDue(); return; }
                     return LiveUpdate.getCurrentBundle().then(function (cur) {
                         if (!cur || !cur.bundleId) { stale = true; }   // still the store bake

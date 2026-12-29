@@ -297,14 +297,14 @@ window.WnRouter = (function () {
                 if (WnStore.canRender(page, json.js_hash, json.js_hash2)) WnStore.put(page, params, json.markup, { view_hash: json.view_hash, js_hash: json.js_hash, js_hash2: json.js_hash2 });
                 return;
             }
-            land(page, params, json, cached);
+            land(page, params, json, cached, fresh);
         });
 
         if (push !== false) stack.push(page);
     }
 
     /** Put a fetched fragment on screen — after a navigation or after a form post. */
-    function land(page, params, json, cached) {
+    function land(page, params, json, cached, fresh) {
         // THE REFUSAL. If this view's behavior has changed since the binary was
         // built, its markup expects handlers we do not have. Keep what we shipped.
         if (!WnStore.canRender(page, json.js_hash, json.js_hash2)) {
@@ -314,6 +314,8 @@ window.WnRouter = (function () {
             // next launch once this has happened (contactswipe task #2862).
             document.dispatchEvent(new CustomEvent('wn:needs-build', { detail: { page: page } }));
             if (!cached) renderEmpty(page, 'This screen needs an app update.');
+            // A refresh after a write: what is on screen is from before it. Say so; live-update.js is fetching the new one.
+            else if (fresh && window.showToast) showToast('info', 'Updating the app to show your latest changes…');
             toasts(json);
             return;
         }
@@ -649,6 +651,10 @@ window.WnRouter = (function () {
                 else if (Platform.isDevice && navigator.app) { navigator.app.exitApp(); }
             });
 
+            // Restarted into a new bundle (live-update.js): back to the screen it was on
+            var back = null;
+            try { back = JSON.parse(localStorage.getItem('wn_lu_resume') || 'null'); localStorage.removeItem('wn_lu_resume'); } catch (e) {}
+            if (back && /^#\/./.test(back.hash || '') && Math.abs(Date.now() - back.at) < 120000) history.replaceState(null, '', back.hash);
             go(location.hash || '#/' + home());
         },
 
