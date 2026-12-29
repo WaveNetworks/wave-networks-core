@@ -261,9 +261,15 @@ function wn_passkey_notice($user, $what, $name) {
         }
     }
     if (function_exists('send_notification')) {
-        send_notification((int)$user['user_id'], $user['shard_id'] ?? null, 'security', 'Passkey ' . $what,
-            $line . ' If that was not you, change your password.',
+        $L = wn_user_locale($user);
+        $p = ['name' => $name, 'site' => $site];
+        [$t, $m] = $what === 'added'
+            ? [wn_t('core.alert.passkey_added_title', 'Passkey added', [], $L), wn_t('core.alert.passkey_added_body', 'A passkey ("{name}") was added on your {site} account. If that was not you, change your password.', $p, $L)]
+            : ($what === 'removed by support'
+                ? [wn_t('core.alert.passkey_support_title', 'Passkey removed by support', [], $L), wn_t('core.alert.passkey_support_body', 'A passkey ("{name}") was removed by support on your {site} account. If that was not you, change your password.', $p, $L)]
+                : [wn_t('core.alert.passkey_removed_title', 'Passkey removed', [], $L), wn_t('core.alert.passkey_removed_body', 'A passkey ("{name}") was removed on your {site} account. If that was not you, change your password.', $p, $L)]);
+        send_notification((int)$user['user_id'], $user['shard_id'] ?? null, 'security', $t, $m,
             array_filter(['source_app' => 'core', 'action_url' => function_exists('wn_2fa_email_review_url') ? (wn_2fa_email_review_url(false) ?: null) : null,
-                          'action_label' => 'Review your sign-in methods']));
+                          'action_label' => wn_t('core.alert.review_sign_in', 'Review your sign-in methods', [], $L)]));
     }
 }

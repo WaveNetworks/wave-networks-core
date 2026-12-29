@@ -216,6 +216,26 @@ if (!function_exists('wn_t')) {
     }
 }
 
+if (!function_exists('wn_user_locale')) {
+    /**
+     * The language to write to $user (a user row or id) in when it is not their own request. A sign-in alert must be in
+     * the owner's language, never in that of whoever signed in. Unknown = English. Pass it as wn_t()'s last argument.
+     */
+    function wn_user_locale($user) {
+        if (!is_array($user)) $user = function_exists('get_user') ? get_user((int) $user) : null;
+        return wn_locale_normalize($user['locale'] ?? '') ?: WN_I18N_DEFAULT_LOCALE;
+    }
+}
+
+if (!function_exists('wn_user_locale_save')) {
+    /** Remember a person's language ('' = not known). An app calls it with their choice, or what their device uses. */
+    function wn_user_locale_save($user_id, $tag) {
+        $tag = wn_locale_normalize($tag);
+        $val = $tag === '' ? 'NULL' : "'" . sanitize($tag, SQL) . "'";
+        return (bool) db_query("UPDATE user SET locale = $val WHERE user_id = '" . (int) $user_id . "'");
+    }
+}
+
 if (!function_exists('wn_locale_dir')) {
     /** 'rtl' or 'ltr', for <html dir="">. */
     function wn_locale_dir($locale = null) {

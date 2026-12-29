@@ -203,12 +203,14 @@ function submit_feedback($message, $type = 'general', $opts = []) {
 
     // Notify the user that their feedback was received
     if ($user_id !== null) {
-        $type_label = $type === 'bug' ? 'bug report'
-            : ($type === 'suggestion' ? 'suggestion'
-            : ($type === 'review' ? 'review' : 'feedback'));
+        $L = wn_user_locale($user_id);
+        $thanks = $type === 'bug' ? wn_t('core.alert.thanks_bug', 'Thanks for your bug report!', [], $L)
+            : ($type === 'suggestion' ? wn_t('core.alert.thanks_suggestion', 'Thanks for your suggestion!', [], $L)
+            : ($type === 'review' ? wn_t('core.alert.thanks_review', 'Thanks for your review!', [], $L)
+            : wn_t('core.alert.thanks_feedback', 'Thanks for your feedback!', [], $L)));
         _notify_feedback_user($user_id, 'feedback_received',
-            'Thanks for your ' . $type_label . '!',
-            'Your ' . $type_label . ' has been received and will be reviewed. We appreciate you taking the time to help improve the platform.',
+            $thanks,
+            wn_t('core.alert.received_body', 'We received it and will review it. We appreciate you taking the time to help improve the platform.', [], $L),
             // A receipt: kept in the list, never badges (the form already said thanks). Task #2502.
             ['source_app' => $source_app, 'quiet' => true]
         );
@@ -727,8 +729,8 @@ function group_feedback_with_request($feedback_id, $change_request_id) {
         $cr = db_fetch(db_query("SELECT title FROM change_request WHERE change_request_id = '$crid'"));
         if ($feedback && !empty($feedback['user_id']) && $cr) {
             _notify_feedback_user((int)$feedback['user_id'], 'feedback_update',
-                'Your feedback is being acted on',
-                'Your feedback has been grouped into a change request: "' . $cr['title'] . '". We\'ll keep you updated on its progress.',
+                wn_t('core.alert.acted_on_title', 'Your feedback is being acted on', [], wn_user_locale($feedback['user_id'])),
+                wn_t('core.alert.acted_on_body', 'Your feedback has been grouped into a change request: "{title}". We\'ll keep you updated on its progress.', ['title' => $cr['title']], wn_user_locale($feedback['user_id'])),
                 ['source_app' => $feedback['source_app'] ?? null, 'quiet' => true, 'thread' => $cr['title']]
             );
         }
@@ -779,7 +781,8 @@ function _notify_feedback_user($user_id, $category_slug, $title, $body, $opts = 
     if ($thread !== '' && function_exists('db_query_shard')) {
         prime_shard($shard_id);
         // Escape LIKE wildcards first, then quote for SQL (sanitize doubles the backslashes).
-        $like = sanitize(like_escape('"' . $thread . '"'), SQL);
+        // A translation may use its own quotation marks («…»), so there only the title itself is matched.
+        $like = sanitize(like_escape(wn_user_locale($uid) === 'en' ? '"' . $thread . '"' : $thread), SQL);
         $s_cat = sanitize($category_slug, SQL);
         $row = db_fetch(db_query_shard($shard_id, "SELECT notification_id FROM notification
             WHERE user_id = '$uid' AND category_slug = '$s_cat' AND body LIKE '%$like%'
@@ -822,22 +825,19 @@ function _notify_cr_status_change($cr_id, $old_cr, $new_status) {
     $title = $old_cr['title'] ?? 'Change request';
     $source_app = $old_cr['source_app'] ?? null;
 
-    $status_labels = [
-        'proposed'    => 'proposed',
-        'approved'    => 'approved',
-        'in_progress' => 'now being worked on',
-        'completed'   => 'completed',
-        'paused'      => 'paused',
-        'rejected'    => 'rejected',
-    ];
-    $status_label = $status_labels[$new_status] ?? $new_status;
-
-    $notif_title = 'Change request ' . $status_label;
-    $notif_body  = '"' . $title . '" has been ' . $status_label . '.';
-
-    if ($new_status === 'completed') {
-        $notif_body .= ' Thank you for helping improve the platform!';
-    }
+    // Whole sentences per status, so each language can word it its own way.
+    $say = function ($L) use ($new_status, $title) {
+        $p = ['title' => $title];
+        switch ($new_status) {
+            case 'proposed':    return [wn_t('core.alert.cr_proposed_title', 'Change request proposed', [], $L), wn_t('core.alert.cr_proposed_body', '"{title}" has been proposed.', $p, $L)];
+            case 'approved':    return [wn_t('core.alert.cr_approved_title', 'Change request approved', [], $L), wn_t('core.alert.cr_approved_body', '"{title}" has been approved.', $p, $L)];
+            case 'in_progress': return [wn_t('core.alert.cr_started_title', 'Change request now being worked on', [], $L), wn_t('core.alert.cr_started_body', '"{title}" is now being worked on.', $p, $L)];
+            case 'completed':   return [wn_t('core.alert.cr_completed_title', 'Change request completed', [], $L), wn_t('core.alert.cr_completed_body', '"{title}" has been completed. Thank you for helping improve the platform!', $p, $L)];
+            case 'paused':      return [wn_t('core.alert.cr_paused_title', 'Change request paused', [], $L), wn_t('core.alert.cr_paused_body', '"{title}" has been paused.', $p, $L)];
+            case 'rejected':    return [wn_t('core.alert.cr_rejected_title', 'Change request rejected', [], $L), wn_t('core.alert.cr_rejected_body', '"{title}" has been rejected.', $p, $L)];
+        }
+        return ['Change request ' . $new_status, '"' . $title . '" has been ' . $new_status . '.'];
+    };
 
     // Collect unique user IDs to notify: CR creator + feedback authors
     $user_ids = [];
@@ -861,6 +861,7 @@ function _notify_cr_status_change($cr_id, $old_cr, $new_status) {
     }
 
     foreach (array_keys($user_ids) as $uid) {
+        [$notif_title, $notif_body] = $say(wn_user_locale($uid));
         _notify_feedback_user($uid, 'feedback_update', $notif_title, $notif_body, $opts);
     }
 }

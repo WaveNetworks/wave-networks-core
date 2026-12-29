@@ -211,15 +211,16 @@ function wn_2fa_push_decide($id, $user_id, $decision, $number = 0) {
     $user = get_user((int)$user_id);
     $d    = wn_login_approve_describe($row);
     if ($user && function_exists('send_notification')) {
+        $L = wn_user_locale($user);
+        $p = ['browser' => $d['browser'], 'ip' => $d['ip'], 'time' => gmdate('H:i') . ' UTC'];
         if ($st === 'approved') {
-            send_notification($user['user_id'], $user['shard_id'], 'security', 'Sign-in approved on your phone',
-                $d['browser'] . ' at IP address ' . $d['ip'] . ' signed in with your password and your phone\'s approval at '
-                . gmdate('H:i') . ' UTC.', ['source_app' => 'core']);
+            send_notification($user['user_id'], $user['shard_id'], 'security', wn_t('core.alert.approved_title', 'Sign-in approved on your phone', [], $L),
+                wn_t('core.alert.approved_body', '{browser} at IP address {ip} signed in with your password and your phone\'s approval at {time}.', $p, $L), ['source_app' => 'core']);
         } else {
-            send_notification($user['user_id'], $user['shard_id'], 'security', 'Sign-in blocked',
-                'Someone signed in with your password on ' . $d['browser'] . ' at IP address ' . $d['ip']
-                . ($why === 'wrong_number' ? ' and the wrong number was picked on your phone' : ' and you answered "Not me"')
-                . ', so it was blocked. If that was not you, change your password now in Account security.',
+            send_notification($user['user_id'], $user['shard_id'], 'security', wn_t('core.alert.blocked_title', 'Sign-in blocked', [], $L),
+                $why === 'wrong_number'
+                    ? wn_t('core.alert.blocked_number', 'Someone signed in with your password on {browser} at IP address {ip} and the wrong number was picked on your phone, so it was blocked. If that was not you, change your password now in Account security.', $p, $L)
+                    : wn_t('core.alert.blocked_not_me', 'Someone signed in with your password on {browser} at IP address {ip} and you answered "Not me", so it was blocked. If that was not you, change your password now in Account security.', $p, $L),
                 ['source_app' => 'core']);
         }
     }

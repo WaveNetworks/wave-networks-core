@@ -52,6 +52,7 @@ function record_login($uid, $method, $status) { global $LOGINS; $LOGINS[] = "$ui
 function get_user($id) { global $USERS; return $USERS[(int)$id] ?? null; }
 function verify_password($p, $h) { return $p === $h; }
 
+require __DIR__ . '/../include/common/i18nFunctions.php';
 require __DIR__ . '/../include/common/twofaEmailFunctions.php';
 require __DIR__ . '/../include/common/totpFunctions.php';
 

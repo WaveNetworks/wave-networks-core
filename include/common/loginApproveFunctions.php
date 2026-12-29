@@ -111,9 +111,10 @@ function wn_login_approve_decide($token, $user_id, $approve) {
         $user = get_user($uid);
         $d    = wn_login_approve_describe($row);
         if ($user && function_exists('send_notification')) {
-            send_notification($uid, $user['shard_id'], 'security', 'Signed in on a computer',
-                $d['browser'] . ' at IP address ' . $d['ip'] . ' was signed in to your account with your approval at '
-                . gmdate('H:i') . ' UTC. If that was not you, sign out of all sessions in Account security.',
+            $L = wn_user_locale($user);
+            send_notification($uid, $user['shard_id'], 'security', wn_t('core.alert.computer_title', 'Signed in on a computer', [], $L),
+                wn_t('core.alert.computer_body', '{browser} at IP address {ip} was signed in to your account with your approval at {time}. If that was not you, sign out of all sessions in Account security.',
+                    ['browser' => $d['browser'], 'ip' => $d['ip'], 'time' => gmdate('H:i') . ' UTC'], $L),
                 ['source_app' => 'core']);
         }
     }

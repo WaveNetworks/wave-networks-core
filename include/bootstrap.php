@@ -157,7 +157,7 @@ foreach (glob(__DIR__ . '/common/*.inc.php') as $f) { include_once($f); }
 foreach (glob(__DIR__ . '/mobile/*.php') as $f) { include_once($f); }
 
 // 5. Migrations
-$db_version    = $db_version ?? 7.4;
+$db_version    = $db_version ?? 7.5;
 $shard_version = $shard_version ?? 1.6;
 check_and_migrate_main_db();
 

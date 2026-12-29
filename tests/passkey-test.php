@@ -62,6 +62,7 @@ function record_login($uid, $method, $status) { global $LOGINS; $LOGINS[] = "$ui
 function get_user($id) { global $USERS; return $USERS[(int)$id] ?? null; }
 function get_branding() { return ['site_name' => 'Acme']; }
 
+require __DIR__ . '/../include/common/i18nFunctions.php';
 require __DIR__ . '/../include/common/totpFunctions.php';
 require __DIR__ . '/../include/common/passkeyFunctions.php';
 

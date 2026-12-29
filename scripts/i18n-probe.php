@@ -116,6 +116,18 @@ ip_check('etag empty', wn_i18n_etag_matches('""', ''), false);
 
 // Testers-only preview (task #2695): only the holder of the code sees an unpublished language.
 ip_reset();
+// An alert is in the recipient's language, not in that of whoever made the request (a stranger signing in).
+$_SERVER['HTTP_ACCEPT_LANGUAGE'] = 'es';
+ip_check('recipient: their saved language', wn_user_locale(['locale' => 'pt_br']), 'pt-BR');
+ip_check('recipient: unknown is English, never the requester\'s', wn_user_locale(['locale' => null]), 'en');
+ip_check('recipient: a row from before the column', wn_user_locale(['user_id' => 5]), 'en');
+$root = dirname(__DIR__); $bare = [];
+foreach (array_merge(glob("$root/include/common/*.php"), glob("$root/include/actions/*/*.php")) as $f) {
+    if (preg_match_all("/(?<!function )(?:send_notification|_notify_feedback_user)\([^;]*?'(?:security|feedback_update|feedback_received)',\s*'[A-Z]/", (string) file_get_contents($f), $m)) $bare[] = basename($f);
+}
+ip_check('no security or feedback alert is written in English only', $bare, []);
+$_SERVER['HTTP_ACCEPT_LANGUAGE'] = '';
+
 @mkdir("$dir/preview", 0700, true);
 $pv_code = str_repeat('a1', 16);
 file_put_contents("$dir/preview/ro.json", json_encode(['greet' => 'Salut {name}']));

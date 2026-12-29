@@ -131,7 +131,8 @@ function wn_factor_support_notice($user, $what) {
         }
     }
     if (function_exists('send_notification')) {
-        send_notification((int)$user['user_id'], $user['shard_id'] ?? null, 'security', 'Sign-in method reset by support',
-            $line . ' If you did not ask for this, change your password.', ['source_app' => 'core']);
+        $L = wn_user_locale($user);
+        send_notification((int)$user['user_id'], $user['shard_id'] ?? null, 'security', wn_t('core.alert.reset_title', 'Sign-in method reset by support', [], $L),
+            wn_t('core.alert.reset_body', 'Support turned off your authenticator app for {site}. If you did not ask for this, change your password.', ['site' => $site], $L), ['source_app' => 'core']);
     }
 }

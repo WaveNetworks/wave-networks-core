@@ -387,8 +387,8 @@ if (($action ?? null) == 'apiMarkFeedbackShipped') {
             // "You shipped this" — credit notification to the submitter.
             if (!$already_resolved && !empty($feedback['user_id'])) {
                 _notify_feedback_user((int) $feedback['user_id'], 'feedback_update',
-                    'Something you asked for just shipped',
-                    'Feedback you sent has been delivered in: "' . ($cr['title'] ?? 'a change request') . '". Thanks for helping improve the platform!',
+                    wn_t('core.alert.shipped_title', 'Something you asked for just shipped', [], wn_user_locale($feedback['user_id'])),
+                    wn_t('core.alert.shipped_body', 'Feedback you sent has been delivered in: "{title}". Thanks for helping improve the platform!', ['title' => $cr['title'] ?? 'a change request'], wn_user_locale($feedback['user_id'])),
                     // Same CR row as "being acted on"/"completed": one notification per item (task #2502).
                     ['source_app' => $feedback['source_app'] ?? ($cr['source_app'] ?? null), 'thread' => $cr['title'] ?? '']
                 );

@@ -192,10 +192,12 @@ function wn_2fa_email_used_notice($user) {
         send_email($user['email'], '', $subject, $body);
     }
     if (function_exists('send_notification')) {
-        send_notification((int)$user['user_id'], $user['shard_id'], 'security', 'Signed in with an email code',
-            $line . ' ' . $who . ', ' . gmdate('H:i') . ' UTC. If that was not you, change your password.',
+        $L = wn_user_locale($user);
+        send_notification((int)$user['user_id'], $user['shard_id'], 'security', wn_t('core.alert.email_code_title', 'Signed in with an email code', [], $L),
+            wn_t('core.alert.email_code_body', 'Your account was signed into using an email code instead of your authenticator app. {who}, {time}. If that was not you, change your password.',
+                ['who' => $who, 'time' => gmdate('H:i') . ' UTC'], $L),
             array_filter(['source_app' => 'core', 'action_url' => wn_2fa_email_review_url(false) ?: null,
-                          'action_label' => 'Review your sign-in methods']));
+                          'action_label' => wn_t('core.alert.review_sign_in', 'Review your sign-in methods', [], $L)]));
     }
 }
 
