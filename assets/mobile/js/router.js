@@ -108,7 +108,14 @@ window.WnRouter = (function () {
         }
         var same = current === page && el.hasAttribute('data-active');
         var y = window.scrollY || window.pageYOffset || 0;
+        // Sheets this screen lifted to <body> go with the markup they came from: each redraw left another
+        // copy behind, with the same ids. One that is open stays until the next redraw.
+        (el._wnSheets || []).forEach(function (m) {
+            if (m.parentNode === document.body && !m.classList.contains('show')) m.remove();
+        });
         el.innerHTML = markup;
+        el._wnSheets = (el._wnSheets || []).filter(function (m) { return m.parentNode === document.body; })
+            .concat(Array.prototype.slice.call(el.querySelectorAll('.modal, .offcanvas')));
         activate(page, same);
         if (same && y) {
             window.scrollTo(0, y);
@@ -252,12 +259,18 @@ window.WnRouter = (function () {
         // scene still said "new", started the scene again, the server answered "done" at once,
         // the screen reloaded again, and so on ~50 times until the fetch won the race.
         // (The screen already on show stays up meanwhile, and stays if the fetch fails.)
-        var cached = WnStore.get(page, params);
+        var cached = WnStore.get(page, params), old = null;
+        // A copy kept by an EARLIER bundle is markup this bundle's code was not written against: the
+        // screen looked right and its buttons were dead (clonespeak 2026-12-29, "edit drawing doesn't do
+        // anything": the website was a version ahead, so the fresh markup was refused and the old copy
+        // stayed). Such a copy is only shown when there is nothing else: offline, or the fetch failed.
+        if (cached && !fresh && !WnStore.canRender(page, cached.js_hash, cached.js_hash2)) { old = cached; cached = null; }
         if (cached && !fresh) render(page, cached.markup);
 
         if (!Platform.online()) {
             document.body.classList.add('wn-offline');
-            if (!cached) renderEmpty(page, 'You\'re offline, and this screen hasn\'t been opened on this device yet.');
+            if (old) render(page, old.markup);
+            else if (!cached) renderEmpty(page, 'You\'re offline, and this screen hasn\'t been opened on this device yet.');
             return;
         }
         document.body.classList.remove('wn-offline');
@@ -286,7 +299,8 @@ window.WnRouter = (function () {
                 if (Platform.online() && window.WnReport) {
                     WnReport.signal('fetch-fail', page + ' [' + (err.message || err.name || 'error') + ', after retry]');
                 }
-                if (!cached) renderEmpty(page, 'Couldn\'t reach the server. Pull down to try again.');
+                if (old) render(page, old.markup);
+                else if (!cached) renderEmpty(page, 'Couldn\'t reach the server. Pull down to try again.');
                 return;
             }
 
@@ -313,7 +327,7 @@ window.WnRouter = (function () {
             // live-update.js applies a staged bundle at the next screen change instead of the
             // next launch once this has happened (contactswipe task #2862).
             document.dispatchEvent(new CustomEvent('wn:needs-build', { detail: { page: page } }));
-            if (!cached) renderEmpty(page, 'This screen needs an app update.');
+            if (!cached) renderEmpty(page, 'This screen was just updated. The app is getting the new version, which can take a minute or two.');
             // A refresh after a write: what is on screen is from before it. Say so; live-update.js is fetching the new one.
             else if (fresh && window.showToast) showToast('info', 'Updating the app to show your latest changes…');
             toasts(json);
