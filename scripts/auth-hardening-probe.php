@@ -159,6 +159,10 @@ $_SESSION = ['auth_method' => 'device_token'];
 $ok(wn_request_is_device_token(), 'wn_request_is_device_token wrong for a sessionless device-token request');
 $_SESSION = [];
 $ok(!wn_request_is_device_token(), 'wn_request_is_device_token true with no device token');
+// An AI assistant's connector token is a device token too, but never the phone (2026-12-30).
+$ok(wn_device_is_connector(['cookie_id' => 'mcp-oauth-abc']) && wn_device_is_connector(['cookie_id' => 'mcp-abc']), 'a connector token passes for the phone app');
+$ok(!wn_device_is_connector(['cookie_id' => 'mobile-abc']) && !wn_device_is_connector(false), 'a phone is mistaken for a connector');
+$ok(strpos($src('include/common/mobileAuthFunctions.php'), '&& !wn_request_is_connector_token()') !== false, 'wn_request_is_device_token does not refuse connector tokens');
 
 // ── #2979 pattern 3: an email change is a signed, single-use, expiring link ──
 if (!function_exists('wn_pepper_ring')) { function wn_pepper_ring() { return ['current' => 'p9', 'keys' => ['p9' => 'probe-pepper']]; } }

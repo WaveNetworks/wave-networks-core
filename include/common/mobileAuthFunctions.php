@@ -91,7 +91,27 @@ function wn_authenticate_device_token() {
  * can never carry auth_method = device_token into a later request.
  */
 function wn_request_is_device_token() {
-    return ($_SESSION['auth_method'] ?? '') === 'device_token' && session_status() !== PHP_SESSION_ACTIVE;
+    return ($_SESSION['auth_method'] ?? '') === 'device_token' && session_status() !== PHP_SESSION_ACTIVE
+        && !wn_request_is_connector_token();
+}
+
+/** Is this device row an AI assistant's connector token? Apps mint those as register_device('mcp-…'). Pure. */
+function wn_device_is_connector($device) {
+    return is_array($device) && strpos((string) ($device['cookie_id'] ?? ''), 'mcp-') === 0;
+}
+
+/**
+ * Does the request's token belong to an AI assistant (an app's MCP connector) and not the phone? It is a device token
+ * too, but an assistant must never approve a web sign-in or a 2FA push for the person. A token whose device can't be
+ * found counts as an assistant's: refused, never approved.
+ */
+function wn_request_is_connector_token() {
+    $token = wn_device_token();
+    if ($token === '') { return false; }
+    $row = validate_api_key($token);
+    $id  = is_array($row) ? (int) ($row['device_id'] ?? 0) : 0;
+    $dev = $id ? db_fetch(db_query("SELECT cookie_id FROM device WHERE device_id = '$id'")) : false;
+    return !$dev || wn_device_is_connector($dev);
 }
 
 /**
